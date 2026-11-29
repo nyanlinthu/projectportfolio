@@ -24,12 +24,13 @@ import BoardCard from './BoardCard'
 import LaneBar from './LaneBar'
 import { PoolTools } from './Elements'
 import Elements from './Elements'
+import GroupResize from './GroupResize'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
 import PlansSheet from './PlansSheet'
 import { addStarterKit, isStarted, plansOf } from '@/lib/pmkit'
 import NodeSheet from './NodeSheet'
-import { groupMoved, pick, pickModifier, usePicked } from '@/store/usePicked'
+import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/store/usePicked'
 import { PeerCursors, PeerMark, PresenceBar } from './Presence'
 import { NodeBoard, NodeTimeline } from './NodeViews'
 import RelationLines from './RelationLines'
@@ -879,7 +880,7 @@ export default function Whiteboard(): JSX.Element {
   const sheetKey = useRef<string | null>(null)
   sheetKey.current = accountOpen || inboxOpen || adminOpen ? null : page ? page.key.split(':')[0] : namingEl?.id ?? selectedId
   useEffect(() => { report({ scope: scopeId, view: sharedView }) }, [scopeId, sharedView])
-  useEffect(() => { report({ sel: selectedEl ?? selectedId ?? null }) }, [selectedEl, selectedId])
+  useEffect(() => { report({ sel: selectedEl ?? selectedId ?? null }); setCurrentSel(selectedEl ?? selectedId ?? null) }, [selectedEl, selectedId])
   const placeOf = (p: Person): string => {
     const pg = nodes[p.scope] ? null : resolvePage(p.scope, elements)
     const where = nodes[p.scope]?.title ?? (pg ? pageTitle(pg) : 'Somewhere else')
@@ -1088,6 +1089,7 @@ export default function Whiteboard(): JSX.Element {
             {treeView && <ConnectionLines connections={connections} positions={positions} />}
             <RelationLines relations={relations} tick={shownElements} selectedId={selectedEl} onSelect={onSelectRelation} />
             {page?.kind === 'page' && <StandalonePage onBoard page={page.page} nodes={nodes} elements={elements} onGoTo={goTo} onClose={goUp} />}
+            {editable && treeView && <GroupResize tick={shownElements} getView={() => { const c = canvasRef.current, el = stageRef.current; if (!c || !el) return null; const r = el.getBoundingClientRect(); return { zoom: c.zoom, pan: c.pan, left: r.left, top: r.top } }} />}
             <Elements elements={shownElements} selectedId={connectFrom ?? selectedEl} onSelect={onSelectElement} onOpenRow={onOpenRow} onOpenPage={onOpenPage} />
             {!treeView && viewMode === 'timeline' && <NodeTimeline focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} />}
             {!treeView && viewMode !== 'timeline' && <NodeBoard focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} by={viewMode === 'board-milestone' ? 'milestone' : 'project'} axis={viewMode === 'board-priority' ? PRIORITY_AXIS : STATUS_AXIS} />}

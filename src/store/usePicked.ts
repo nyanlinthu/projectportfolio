@@ -20,7 +20,7 @@ export const usePicked = create<Picked>((set) => ({
 const LONG_PRESS_MS = 450
 let modHeld = false, downAt = 0
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { modHeld = e.metaKey || e.ctrlKey; downAt = Date.now() }, true)
+  window.addEventListener('pointerdown', (e) => { modHeld = e.metaKey || e.ctrlKey || e.shiftKey; downAt = Date.now() }, true)
 }
 
 // While a card or board item is held, show it is ready BEFORE the finger lifts: once the hold reaches the long-press
@@ -31,7 +31,7 @@ const endHold = (): void => { window.clearTimeout(holdTimer); holdEl?.classList.
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (e) => {
     endHold()
-    if (e.metaKey || e.ctrlKey || e.button > 0) return
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return
     const t = e.target as HTMLElement | null
     if (!t || t.closest('button, input, textarea, select, a')) return // chips, fields and links keep their own press
     const el = t.closest<HTMLElement>('.wb-card, .wb-el')
@@ -44,9 +44,15 @@ if (typeof window !== 'undefined') {
 }
 export const pickModifier = (): boolean => modHeld || Date.now() - downAt >= LONG_PRESS_MS
 /** Apply a pick press: Cmd/Ctrl adds or removes from the group; a long press selects just this one thing. */
+/** The single selection (card or board item) right now: a Cmd/Ctrl/Shift-click on another thing groups it with this one. */
+let currentSel: string | null = null
+export const setCurrentSel = (id: string | null): void => { currentSel = id }
 export function pick(id: string): void {
   const p = usePicked.getState()
-  if (modHeld) p.toggle(id); else p.only(id)
+  if (modHeld) {
+    if (!p.ids.length && currentSel && currentSel !== id) p.only(currentSel)
+    p.toggle(id)
+  } else p.only(id)
 }
 
 /** The lead of a picked group was dropped `dx,dy` from where it was: move the rest of the group the same amount. */
@@ -64,7 +70,7 @@ export function groupMoved(leadId: string, dx: number, dy: number): void {
   endGroupDrag()
 }
 
-const domOf = (id: string): HTMLElement | null => {
+export const domOf = (id: string): HTMLElement | null => {
   const card = document.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`)
   return (card?.closest('[data-canvas-id]') as HTMLElement | null) ?? card ?? document.querySelector<HTMLElement>(`[data-rel-id="${CSS.escape(id)}"]`)
 }
