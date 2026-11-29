@@ -39,21 +39,34 @@ export default function Shell({ el, selected, onTap, className, children, resize
   const startResize = (dir: Dir) => (e: React.PointerEvent<HTMLSpanElement>): void => {
     e.stopPropagation(); e.preventDefault()
     const box = (e.currentTarget.parentElement as HTMLElement)
-    const r = box.getBoundingClientRect(), scale = box.offsetWidth ? r.width / box.offsetWidth : 1
+    // zoom = on-screen size / own size; a rotated box's screen rect is wider, so measure along its rotated span
+    const rr = ((el.rot ?? 0) * Math.PI) / 180, span = box.offsetWidth * Math.abs(Math.cos(rr)) + box.offsetHeight * Math.abs(Math.sin(rr))
+    const r = box.getBoundingClientRect(), scale = span ? r.width / span : 1
     const w0 = box.offsetWidth, h0 = box.offsetHeight, x0 = el.x, y0 = el.y, sx = e.clientX, sy = e.clientY
     const east = dir.includes('e'), west = dir.includes('w'), south = dir.includes('s'), north = dir.includes('n')
     const handle = e.currentTarget
     handle.setPointerCapture(e.pointerId)
+    // A rotated element resizes in its own frame: the pointer's movement is turned into the element's axes, and
+    // the side (or corner) opposite the handle stays where it is on the board.
+    const rad = ((el.rot ?? 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad)
+    const ax = east ? -1 : west ? 1 : 0, ay = south ? -1 : north ? 1 : 0 // the fixed point, from the centre
+    const cx0 = x0 + w0 / 2, cy0 = y0 + h0 / 2
+    const place = (w: number, h: number): { x: number; y: number } => {
+      const ux = (ax * (w0 - w)) / 2, uy = (ay * (h0 - h)) / 2 // fixed point (old) minus fixed point (new), local
+      const cx = cx0 + ux * cos - uy * sin, cy = cy0 + ux * sin + uy * cos
+      return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2) }
+    }
     const move = (ev: PointerEvent): void => {
-      const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale
+      const gx = (ev.clientX - sx) / scale, gy = (ev.clientY - sy) / scale
+      const dx = gx * cos + gy * sin, dy = -gx * sin + gy * cos
       const w = Math.max(MIN_W, Math.round(east ? w0 + dx : west ? w0 - dx : w0))
       if (resize === 'width') { // aspect kept: height follows width
         const h = Math.round(w * (h0 / w0))
-        update(el.id, { dw: w, x: west ? x0 + (w0 - w) : x0, y: north ? y0 + (h0 - h) : y0 })
+        update(el.id, { dw: w, ...place(w, h) })
         return
       }
       const h = Math.max(MIN_H, Math.round(south ? h0 + dy : north ? h0 - dy : h0))
-      update(el.id, { dw: w, dh: h, x: west ? x0 + (w0 - w) : x0, y: north ? y0 + (h0 - h) : y0 })
+      update(el.id, { dw: w, dh: h, ...place(w, h) })
     }
     const up = (): void => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up) }
     handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
