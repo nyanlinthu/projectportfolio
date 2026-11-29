@@ -350,10 +350,10 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'add_workflow',
-    description: 'Draw a process flow as a swimlane board on a work item\'s board: one lane per team/role, steps placed in their lane in order and joined by arrows. Shapes: rect (process step, default), round (start/end), diamond (decision), ellipse (connector point).',
+    description: 'Draw a process flow as a swimlane board on a work item\'s board: one lane per team/role, steps placed in their lane in order and joined by arrows. Shapes: rect (process step, default), round (start/end), diamond (decision), ellipse (connector point), cylinder (database/storage), pipe (pipe segment), chevron (pipeline stage).',
     input_schema: { type: 'object', properties: {
       on_board_of: { type: 'string' }, title: { type: 'string' }, lanes: { type: 'array', items: { type: 'string' } },
-      steps: { type: 'array', items: { type: 'object', properties: { lane: { type: 'string' }, text: { type: 'string' }, shape: { type: 'string', enum: ['rect', 'round', 'diamond', 'ellipse'] } }, required: ['lane', 'text'] } },
+      steps: { type: 'array', items: { type: 'object', properties: { lane: { type: 'string' }, text: { type: 'string' }, shape: { type: 'string', enum: ['rect', 'round', 'diamond', 'ellipse', 'cylinder', 'pipe', 'chevron'] } }, required: ['lane', 'text'] } },
       connect: { type: 'boolean', description: 'Join consecutive steps with arrows (default true).' },
     }, required: ['on_board_of', 'lanes', 'steps'] },
     run: (a) => {
@@ -367,7 +367,7 @@ const TOOLS: Tool[] = [
       const w = Math.max(760, 140 + steps.length * STEP_W), h = lanes.length * LANE_H
       const store = useElementStore.getState()
       const pool = store.add({ kind: 'pool', scopeId: n.id, z: 0, x: x0, y: y0, dir: 'rows', w, h, title: optStr(a.title) ?? '', lanes: lanes.map((t) => ({ id: uid('l'), title: t })) })
-      const ids = steps.map((st, i) => store.add({ kind: 'shape', scopeId: n.id, z: topZ(), shape: (['rect', 'round', 'diamond', 'ellipse'].includes(String(st.shape)) ? st.shape : 'rect') as 'rect', text: String(st.text), x: x0 + 110 + i * STEP_W, y: y0 + laneOf(st.lane) * LANE_H + LANE_H / 2 - 32 }))
+      const ids = steps.map((st, i) => store.add({ kind: 'shape', scopeId: n.id, z: topZ(), shape: (['rect', 'round', 'diamond', 'ellipse', 'cylinder', 'pipe', 'chevron'].includes(String(st.shape)) ? st.shape : 'rect') as 'rect', text: String(st.text), x: x0 + 110 + i * STEP_W, y: y0 + laneOf(st.lane) * LANE_H + LANE_H / 2 - 32 }))
       const arrows = a.connect === false ? [] : ids.slice(1).map((to, i) => store.add({ kind: 'connector', scopeId: n.id, x: 0, y: 0, fromId: ids[i], toId: to }))
       return { pool_id: pool, step_ids: ids, arrow_ids: arrows }
     },

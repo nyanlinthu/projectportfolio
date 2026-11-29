@@ -89,6 +89,9 @@ function ShapeOutline({ shape, fill = '#1B3159', line = '#F5EFE2' }: { shape: Sh
     <svg className="wb-shape-bg" viewBox="0 0 100 100" preserveAspectRatio="none">
       {shape === 'diamond' ? <polygon points="50,1 99,50 50,99 1,50" {...common} />
         : shape === 'ellipse' ? <ellipse cx="50" cy="50" rx="49" ry="49" {...common} />
+        : shape === 'cylinder' ? <><path d="M1,12 L1,88 A49,11 0 0 0 99,88 L99,12 A49,11 0 0 0 1,12 Z" {...common} /><ellipse cx="50" cy="12" rx="49" ry="11" {...common} /></>
+        : shape === 'pipe' ? <><path d="M10,1 L90,1 A9,49 0 0 1 90,99 L10,99 A9,49 0 0 1 10,1 Z" {...common} /><ellipse cx="90" cy="50" rx="9" ry="49" {...common} /></>
+        : shape === 'chevron' ? <polygon points="1,1 84,1 99,50 84,99 1,99 16,50" {...common} />
         : <rect x="1" y="1" width="98" height="98" rx={shape === 'round' ? 30 : 2} ry={shape === 'round' ? 49 : 2} {...common} />}
     </svg>
   )

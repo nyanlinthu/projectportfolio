@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
 import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Diamond, RectangleHorizontal, Square } from 'lucide-react'
+import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, RectangleHorizontal, Square } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
 import { owningNodeId, parentScope, resolvePage, rowKey } from '@/lib/scope'
@@ -38,11 +38,17 @@ import { CardPage, RowPage, StandalonePage } from './PagePeek'
 import SearchBar from './SearchBar'
 import Toolbar from './Toolbar'
 
+/** a cylinder lying on its side */
+const PipeIcon = ((p: { size?: number }) => <Cylinder {...p} style={{ transform: 'rotate(90deg)' }} />) as unknown as typeof Square
+
 const SHAPES: { id: ShapeKind; label: string; Icon: typeof Square }[] = [
   { id: 'rect', label: 'Step', Icon: Square },
   { id: 'round', label: 'Start / end', Icon: RectangleHorizontal },
   { id: 'diamond', label: 'Decision', Icon: Diamond },
   { id: 'ellipse', label: 'Circle', Icon: Circle },
+  { id: 'cylinder', label: 'Database / storage', Icon: Cylinder },
+  { id: 'pipe', label: 'Pipe', Icon: PipeIcon },
+  { id: 'chevron', label: 'Pipeline stage', Icon: ArrowBigRight },
 ]
 const STACK_OPS: { op: StackOp; label: string; Icon: typeof Square }[] = [
   { op: 'back', label: 'Send to back', Icon: ArrowDownToLine },
