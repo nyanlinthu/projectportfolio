@@ -205,6 +205,7 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-ws-when { margin-top: 4px; font-size: 11px !important; }
 .wb-ws-end { flex: none; align-self: center; margin-left: auto; white-space: nowrap; padding: 6px 8px; background: none; border: 0; color: #E8796C; font: 600 13px var(--sans); cursor: pointer; }
 .wb-ws-end:hover { color: #ff8f80; }
+.wb-acct-list button.wb-acct-ws { flex: 1; width: auto; height: auto; } /* the workspace name takes the row, not the 36px of the ✕ buttons */
 .wb-acct-list button.wb-ws-end { width: auto; height: auto; min-height: 36px; color: #E8796C; } /* the list's small ✕ buttons are 36px square; this one carries a word */
 .wb-modal-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(8,16,36,.6); }
 .wb-modal { width: min(420px, 100%); background: var(--panel); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
