@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { cancelInvite, createWorkspace, deleteWorkspace, inviteMember, leaveWorkspace, openWorkspace, removeMember, renameWorkspace, setMemberRole, setMemberScopes, signOut } from '@/services/cloud'
 import { useBoardStore } from '@/store/useBoardStore'
 import { usePresence } from '@/store/usePresence'
-import { myRole, myScopes, Role, useSession } from '@/store/useSession'
+import { myRole, myScopes, Role, useSession, WorkspaceRef } from '@/store/useSession'
 import { ScopeEditor } from './Access'
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', manager: 'Manager', operator: 'Operator' }
@@ -23,6 +23,7 @@ export default function AccountSheet({ onClose, onAdmin }: { onClose: () => void
   const [inviteRole, setInviteRole] = useState<Exclude<Role, 'owner'>>('operator')
   const [name, setName] = useState(ws?.name ?? '')
   const [newWs, setNewWs] = useState('')
+  const [ending, setEnding] = useState<WorkspaceRef | null>(null)
   const [inviteScopes, setInviteScopes] = useState<string[]>([])
   const nodes = useBoardStore((b) => b.nodes)
   const mine = myScopes(s)
@@ -55,6 +56,7 @@ export default function AccountSheet({ onClose, onAdmin }: { onClose: () => void
                 <b>{w.name}</b><span>{w.id === ws.id ? 'open now' : 'tap to open'}</span>
               </button>
               <em>{ROLE_LABEL[w.role]}</em>
+              {s.workspaces.length > 1 && <button className="wb-ws-end" onClick={() => setEnding(w)} aria-label={`${w.role === 'owner' ? 'Delete' : 'Leave'} ${w.name}`}>✕ {w.role === 'owner' ? 'Delete' : 'Leave'}</button>}
             </li>
           ))}
         </ul>
@@ -106,7 +108,7 @@ export default function AccountSheet({ onClose, onAdmin }: { onClose: () => void
         </form>
       )}
 
-      <EndWorkspace key={ws.id} id={ws.id} name={ws.name} owner={role === 'owner'} only={s.workspaces.length < 2} />
+      {ending && <EndWorkspace ws={ending} onClose={() => setEnding(null)} />}
 
       {onAdmin && <button className="wb-gate-btn is-quiet" onClick={onAdmin}>Admin · users and analytics</button>}
       <button className="wb-del" onClick={() => void signOut()}>Sign out</button>
@@ -114,25 +116,31 @@ export default function AccountSheet({ onClose, onAdmin }: { onClose: () => void
   )
 }
 
-/** Delete (owner) or leave (everyone else) the open workspace. Deleting asks for the workspace's name to be typed. */
-function EndWorkspace({ id, name, owner, only }: { id: string; name: string; owner: boolean; only: boolean }): JSX.Element | null {
-  const [open, setOpen] = useState(false)
+/** Centred confirmation for deleting (owner: type the name) or leaving (everyone else) a workspace. */
+function EndWorkspace({ ws, onClose }: { ws: WorkspaceRef; onClose: () => void }): JSX.Element {
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
-  if (only) return null // your last workspace stays
-  if (!owner) return <button className="wb-del" onClick={() => { if (window.confirm(`Leave "${name}"? You will need a new invitation to come back.`)) void leaveWorkspace(id) }}>Leave this workspace</button>
-  if (!open) return <button className="wb-del" onClick={() => setOpen(true)}>Delete this workspace…</button>
-  const match = typed.trim() === name.trim()
+  useEscape(onClose)
+  const owner = ws.role === 'owner', match = typed.trim() === ws.name.trim()
+  const go = async (): Promise<void> => { setBusy(true); const ok = owner ? await deleteWorkspace(ws.id, typed) : await leaveWorkspace(ws.id); setBusy(false); if (ok) onClose() }
   return (
-    <div className="wb-danger" role="group" aria-label="Delete workspace">
-      <p>This deletes <b>{name}</b> for everyone: every card, note and picture in it, and every member's access. It cannot be undone.</p>
-      <label>Type <b>{name}</b> to confirm
-        <input value={typed} autoFocus aria-label="Workspace name to confirm" onChange={(e) => setTyped(e.target.value)} />
-      </label>
-      <div className="wb-danger-row">
-        <button className="wb-danger-go" disabled={!match || busy} onClick={async () => { setBusy(true); const ok = await deleteWorkspace(id, typed); setBusy(false); if (ok) { setOpen(false); setTyped('') } }}>
-          {busy ? 'Deleting…' : 'Delete workspace'}</button>
-        <button className="wb-danger-cancel" onClick={() => { setOpen(false); setTyped('') }}>Cancel</button>
+    <div className="wb-modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <div className="wb-modal wb-danger" role="dialog" aria-modal="true" aria-label={owner ? 'Delete workspace' : 'Leave workspace'}>
+        <h3>{owner ? 'Delete' : 'Leave'} “{ws.name}”?</h3>
+        {owner
+          ? <p>This deletes it for everyone: every card, note and picture in it, and every member's access. It cannot be undone.</p>
+          : <p>You will lose access to it. To come back you need a new invitation.</p>}
+        {owner && (
+          <label>Type <b>{ws.name}</b> to confirm
+            <input value={typed} autoFocus aria-label="Workspace name to confirm" onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && match && !busy) void go() }} />
+          </label>
+        )}
+        <div className="wb-danger-row">
+          <button className="wb-danger-cancel" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="wb-danger-go" disabled={(owner && !match) || busy} onClick={() => void go()}>
+            {busy ? (owner ? 'Deleting…' : 'Leaving…') : owner ? 'Delete workspace' : 'Leave workspace'}</button>
+        </div>
       </div>
     </div>
   )
