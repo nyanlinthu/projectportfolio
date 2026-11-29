@@ -8,6 +8,7 @@ import { useLinks } from './LinkContext'
 import { LinkedText, NotifyAt, useMention } from './Mention'
 import { ancOf, elMentionKey } from '@/lib/scope'
 import { useBoardStore } from '@/store/useBoardStore'
+import { usePicked } from '@/store/usePicked'
 import { BoardElement, PoolEl, LinkEl, PageLink, ChecklistEl, ImageEl, KanbanCard, KanbanEl, PageEl, ShapeEl, StickyEl, StrokeEl, TextEl } from '@/types'
 
 // Free-form whiteboard elements. Dragging uses canvas-kit's useCanvasDrag, the same hook the cards use.
@@ -35,7 +36,21 @@ function Writable({ el, selected, onSelect, className, style, backdrop, keepEmpt
   const [links, setLinks] = useState(el.links ?? [])
   const at = useMention({ text: value, links, onChange: (t, l) => { setValue(t); setLinks(l) }, notifyAt: useNotifyAt(el) })
   const ref = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => { if (editing) ref.current?.focus({ preventScroll: true }) }, [editing])
+  useEffect(() => { // caret at the end, so Enter-to-edit continues the text instead of replacing it
+    const t = ref.current
+    if (editing && t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length) }
+  }, [editing])
+  useEffect(() => { // Enter on the selected one opens it for typing, like a tap
+    if (!selected || editing) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable="true"]')) return
+      if (usePicked.getState().ids.length > 1) return
+      e.preventDefault(); setEditing(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selected, editing])
   useEffect(() => { // grow with the text
     const t = ref.current
     if (t) { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px` }
