@@ -1,6 +1,6 @@
 import { useEscape } from '@/hooks/useEscape'
 import { useEffect, useState } from 'react'
-import { cancelInvite, createWorkspace, inviteMember, openWorkspace, removeMember, renameWorkspace, setMemberRole, setMemberScopes, signOut } from '@/services/cloud'
+import { cancelInvite, createWorkspace, deleteWorkspace, inviteMember, leaveWorkspace, openWorkspace, removeMember, renameWorkspace, setMemberRole, setMemberScopes, signOut } from '@/services/cloud'
 import { useBoardStore } from '@/store/useBoardStore'
 import { usePresence } from '@/store/usePresence'
 import { myRole, myScopes, Role, useSession } from '@/store/useSession'
@@ -106,8 +106,34 @@ export default function AccountSheet({ onClose, onAdmin }: { onClose: () => void
         </form>
       )}
 
+      <EndWorkspace key={ws.id} id={ws.id} name={ws.name} owner={role === 'owner'} only={s.workspaces.length < 2} />
+
       {onAdmin && <button className="wb-gate-btn is-quiet" onClick={onAdmin}>Admin · users and analytics</button>}
       <button className="wb-del" onClick={() => void signOut()}>Sign out</button>
     </aside>
+  )
+}
+
+/** Delete (owner) or leave (everyone else) the open workspace. Deleting asks for the workspace's name to be typed. */
+function EndWorkspace({ id, name, owner, only }: { id: string; name: string; owner: boolean; only: boolean }): JSX.Element | null {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (only) return null // your last workspace stays
+  if (!owner) return <button className="wb-del" onClick={() => { if (window.confirm(`Leave "${name}"? You will need a new invitation to come back.`)) void leaveWorkspace(id) }}>Leave this workspace</button>
+  if (!open) return <button className="wb-del" onClick={() => setOpen(true)}>Delete this workspace…</button>
+  const match = typed.trim() === name.trim()
+  return (
+    <div className="wb-danger" role="group" aria-label="Delete workspace">
+      <p>This deletes <b>{name}</b> for everyone: every card, note and picture in it, and every member's access. It cannot be undone.</p>
+      <label>Type <b>{name}</b> to confirm
+        <input value={typed} autoFocus aria-label="Workspace name to confirm" onChange={(e) => setTyped(e.target.value)} />
+      </label>
+      <div className="wb-danger-row">
+        <button className="wb-danger-go" disabled={!match || busy} onClick={async () => { setBusy(true); const ok = await deleteWorkspace(id, typed); setBusy(false); if (ok) { setOpen(false); setTyped('') } }}>
+          {busy ? 'Deleting…' : 'Delete workspace'}</button>
+        <button className="wb-danger-cancel" onClick={() => { setOpen(false); setTyped('') }}>Cancel</button>
+      </div>
+    </div>
   )
 }

@@ -4,7 +4,7 @@ import {
   signOut as fbSignOut, User,
 } from 'firebase/auth'
 import {
-  arrayUnion, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, query, runTransaction,
+  arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, query, runTransaction,
   setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { seedNodes, ROOT_ID, useBoardStore } from '@/store/useBoardStore'
@@ -760,6 +760,64 @@ export async function renameWorkspace(name: string): Promise<void> {
     await updateDoc(doc(fdb(), 'workspaces', wid), { name })
     useSession.setState((s) => ({ workspaces: s.workspaces.map((w) => (w.id === wid ? { ...w, name } : w)) }))
   } catch (e) { explain(e) }
+}
+
+/** After leaving or deleting `wid`: forget it here and open another workspace you still have. */
+async function dropWorkspace(wid: string): Promise<void> {
+  const s = useSession.getState()
+  glances.delete(wid)
+  if (localStorage.getItem(LAST_WS) === wid) localStorage.removeItem(LAST_WS)
+  const rest = s.workspaces.filter((w) => w.id !== wid)
+  useSession.setState({ workspaces: rest })
+  const next = rest.find((w) => w.id === s.user?.uid) ?? rest[0]
+  if (next) await openWorkspace(next.id)
+}
+
+/**
+ * Delete a workspace for good: everything on it, its invites and members, then the workspace, then your own
+ * membership (the rules allow that last step only once the workspace is gone). Owner only, the typed name must
+ * match, and never your last workspace. Agent tokens for it stop working at once (they re-check membership).
+ */
+export async function deleteWorkspace(wid: string, typed: string): Promise<boolean> {
+  const s = useSession.getState(), d = fdb()
+  const ws = s.workspaces.find((w) => w.id === wid)
+  if (!s.user || !ws || ws.role !== 'owner') { notify('Only the owner can delete a workspace.'); return false }
+  if (typed.trim() !== ws.name.trim()) { notify('The name you typed does not match.'); return false }
+  if (s.workspaces.length < 2) { notify('This is your only workspace, so it cannot be deleted.'); return false }
+  if (s.workspaceId === wid) stopSync()
+  try {
+    // empty it, in batches the server accepts
+    const refs = []
+    for (const sub of ['nodes', 'elements', 'invites', 'private']) refs.push(...(await getDocs(collection(d, 'workspaces', wid, sub))).docs.map((x) => x.ref))
+    refs.push(...(await getDocs(collection(d, 'workspaces', wid, 'members'))).docs.filter((x) => x.id !== s.user!.uid).map((x) => x.ref))
+    for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(d); for (const r of refs.slice(i, i + 400)) b.delete(r); await b.commit() }
+    await deleteDoc(doc(d, 'workspaces', wid))
+    await deleteDoc(doc(d, 'workspaces', wid, 'members', s.user.uid))
+    await updateDoc(doc(d, 'users', s.user.uid), { workspaceIds: arrayRemove(wid) })
+  } catch (e) {
+    explain(e)
+    if (s.workspaceId === wid) await openWorkspace(wid) // stopped half way: show what is left rather than nothing
+    return false
+  }
+  notify(`Deleted "${ws.name}".`)
+  await dropWorkspace(wid)
+  return true
+}
+
+/** Leave a workspace you were invited to (not the owner's to leave). */
+export async function leaveWorkspace(wid: string): Promise<boolean> {
+  const s = useSession.getState(), d = fdb()
+  const ws = s.workspaces.find((w) => w.id === wid)
+  if (!s.user || !ws || ws.role === 'owner') return false
+  if (s.workspaces.length < 2) { notify('This is your only workspace, so you cannot leave it.'); return false }
+  if (s.workspaceId === wid) stopSync()
+  try {
+    await deleteDoc(doc(d, 'workspaces', wid, 'members', s.user.uid))
+    await updateDoc(doc(d, 'users', s.user.uid), { workspaceIds: arrayRemove(wid) })
+  } catch (e) { explain(e); if (s.workspaceId === wid) await openWorkspace(wid); return false }
+  notify(`You left "${ws.name}".`)
+  await dropWorkspace(wid)
+  return true
 }
 
 // ---- a glance at another workspace (for its card on the board) ------------------------------------------------

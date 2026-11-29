@@ -83,7 +83,7 @@ await t('signed-out visitor cannot read the room name', assertFails(getDoc(roomD
 await t('a guessable (short) room name is refused', assertFails(setDoc(roomDoc(mgr), { room: 'short' })))
 await t('the room document holds nothing else', assertFails(setDoc(roomDoc(mgr), { room: ROOM, junk: 'x' })))
 await t('no other private documents can be made', assertFails(setDoc(doc(mgr, 'workspaces', W, 'private', 'other'), { room: ROOM })))
-await t('the room document cannot be deleted', assertFails(deleteDoc(roomDoc(owner))))
+await t('only the owner may delete the room document (a manager cannot)', assertFails(deleteDoc(roomDoc(mgr))))
 
 // --- ... and the room itself (Realtime Database): you may only ever write your own entry
 {
@@ -310,7 +310,7 @@ await t('a user reads their own profile', assertSucceeds(getDoc(doc(owner, 'user
 await t('nobody reads another user\'s profile', assertFails(getDoc(doc(stranger, 'users', 'owner1'))))
 await t('workspaces cannot be listed', assertFails(getDocs(query(collectionGroup(owner, 'workspaces')))))
 await t('an unknown collection is closed', assertFails(setDoc(doc(owner, 'anything', 'x'), { a: 1 })))
-await t('a workspace cannot be deleted', assertFails(deleteDoc(doc(owner, 'workspaces', W))))
+await t('a manager cannot delete the workspace', assertFails(deleteDoc(doc(mgr, 'workspaces', W))))
 
 // --- @mention notifications
 await env.withSecurityRulesDisabled(async (ctx) => {
@@ -347,6 +347,24 @@ await t('owner cannot mint an agent token from the browser', assertFails(setDoc(
 await t('owner cannot read the agent change log', assertFails(getDocs(collection(owner, 'workspaces', W, 'agentLog'))))
 await t('owner cannot write the agent change log', assertFails(setDoc(doc(owner, 'workspaces', W, 'agentLog', 'x'), { tool: 'x' })))
 await t('signed-out visitor cannot read agent tokens', assertFails(getDoc(doc(anon, 'agentTokens', 'abc'))))
+
+// Deleting a workspace: owner only, typed-name check is the app's; the owner's own membership goes last.
+const WD = 'wdel1'
+await env.withSecurityRulesDisabled(async (ctx) => {
+  const f = ctx.firestore()
+  await setDoc(doc(f, 'workspaces', WD), { name: 'Doomed', ownerUid: 'owner1', createdAt: 1 })
+  await setDoc(doc(f, 'workspaces', WD, 'members', 'owner1'), { uid: 'owner1', role: 'owner', email: 'owner@example.com', name: 'O' })
+  await setDoc(doc(f, 'workspaces', WD, 'members', 'mgr1'), { uid: 'mgr1', role: 'manager', email: 'mgr@example.com', name: 'M' })
+  await setDoc(doc(f, 'workspaces', WD, 'private', 'presence'), { room: ROOM })
+})
+await t('a manager cannot delete the workspace', assertFails(deleteDoc(doc(mgr, 'workspaces', WD))))
+await t('a manager cannot delete the presence room', assertFails(deleteDoc(doc(mgr, 'workspaces', WD, 'private', 'presence'))))
+await t('a stranger cannot delete the workspace', assertFails(deleteDoc(doc(stranger, 'workspaces', WD))))
+await t('the owner cannot drop their own membership while the workspace exists', assertFails(deleteDoc(doc(owner, 'workspaces', WD, 'members', 'owner1'))))
+await t('the owner deletes the presence room', assertSucceeds(deleteDoc(doc(owner, 'workspaces', WD, 'private', 'presence'))))
+await t('the owner removes the manager', assertSucceeds(deleteDoc(doc(owner, 'workspaces', WD, 'members', 'mgr1'))))
+await t('the owner deletes the workspace', assertSucceeds(deleteDoc(doc(owner, 'workspaces', WD))))
+await t('then the owner removes their own membership', assertSucceeds(deleteDoc(doc(owner, 'workspaces', WD, 'members', 'owner1'))))
 
 await env.cleanup()
 console.log(failed ? `${failed} of ${n} rule tests FAILED` : `all ${n} rule tests passed`)

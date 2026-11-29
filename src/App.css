@@ -203,6 +203,14 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-ws-prog > span i { display: block; height: 100%; background: var(--green); }
 .wb-ws-prog em { font: 11px var(--mono); font-style: normal; color: var(--green); }
 .wb-ws-when { margin-top: 4px; font-size: 11px !important; }
+.wb-danger { margin: 18px 0 6px; padding: 12px; border: 1px solid rgba(192,57,43,.6); border-radius: 4px; background: rgba(192,57,43,.08); color: var(--gray); font-size: 14px; }
+.wb-danger b { color: var(--cream); }
+.wb-danger label { display: block; margin-top: 10px; font-size: 13px; }
+.wb-danger input { display: block; width: 100%; margin-top: 6px; padding: 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; color: var(--cream); font: 16px var(--sans); }
+.wb-danger-row { display: flex; gap: 8px; margin-top: 10px; }
+.wb-danger-go { flex: 1; min-height: 44px; background: var(--red); color: #fff; border: 0; border-radius: 2px; font: 600 14px var(--sans); cursor: pointer; }
+.wb-danger-go:disabled { opacity: .4; cursor: not-allowed; }
+.wb-danger-cancel { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--rule); color: var(--cream); border-radius: 2px; cursor: pointer; }
 .wb-marquee-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; }
 .wb-marquee { position: absolute; border: 1px dashed var(--gold); background: rgba(201,166,75,.08); pointer-events: none; }
 .wb-resize::after { content: ''; position: absolute; inset: -10px; } /* a bigger touch target than it looks */

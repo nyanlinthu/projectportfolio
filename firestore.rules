@@ -141,7 +141,8 @@ service cloud.firestore {
       // Any verified account may start workspaces (Job, Personal…), up to the cap, always with itself as the owner.
       allow create: if signedIn() && request.resource.data.ownerUid == me() && mayCreateWorkspace();
       allow update: if isOwner(wid) && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if false;
+      // Only the owner deletes a workspace (the app empties it first and asks them to type its name).
+      allow delete: if isOwner(wid);
 
       match /members/{uid} {
         allow read: if isMember(wid);
@@ -160,7 +161,10 @@ service cloud.firestore {
           && request.resource.data.role in ['manager', 'operator'] && request.resource.data.uid == resource.data.uid
           && scopeList(request.resource.data);
         // The owner removes others; anyone but the owner may leave.
-        allow delete: if (isOwner(wid) && uid != me()) || (signedIn() && uid == me() && myRole(wid) != 'owner');
+        // The owner removes others; anyone but the owner may leave. The owner's own membership goes last, once the
+        // workspace itself has been deleted.
+        allow delete: if (isOwner(wid) && uid != me()) || (signedIn() && uid == me() && myRole(wid) != 'owner')
+          || (signedIn() && uid == me() && myRole(wid) == 'owner' && !exists(/databases/$(db)/documents/workspaces/$(wid)));
       }
 
       match /invites/{email} {
@@ -215,7 +219,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['room'])
           && request.resource.data.room is string
           && request.resource.data.room.size() >= 32 && request.resource.data.room.size() <= 64;
-        allow delete: if false;
+        allow delete: if isOwner(wid); // only while deleting the workspace
       }
     }
 
