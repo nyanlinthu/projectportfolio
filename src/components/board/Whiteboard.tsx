@@ -26,6 +26,7 @@ import { PoolTools } from './Elements'
 import Elements from './Elements'
 import GroupResize from './GroupResize'
 import MarqueeLayer from './MarqueeLayer'
+import DragRectLayer, { ClientRect } from './DragRectLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
 import PlansSheet from './PlansSheet'
@@ -404,6 +405,20 @@ export default function Whiteboard(): JSX.Element {
   // Tap on empty board: close whatever is open; if nothing is, start a new card right there, under whatever
   // the board is opened into (a project at the top level, a milestone inside a project, and so on).
   // Put a new thing of kind `t` at canvas point (cx, cy): from a tap on the board, or (phone) straight from the toolbar.
+  // Shapes and stickies can also be drawn: drag a box on the board and the new one fills it (Shift keeps it square).
+  const toBoard = (x: number, y: number): { x: number; y: number } | null => {
+    const c = canvasRef.current, st = stageRef.current
+    if (!c || !st) return null
+    const r = st.getBoundingClientRect()
+    return { x: (x - r.left - c.pan.x) / c.zoom, y: (y - r.top - c.pan.y) / c.zoom }
+  }
+  const drawTool = (t: Tool, r: ClientRect): void => {
+    const a = toBoard(r.x, r.y), z = canvasRef.current?.zoom ?? 1
+    if (!a) return
+    const els = useElementStore.getState(), base = { scopeId, z: topZ(), x: Math.round(a.x), y: Math.round(a.y), dw: Math.max(40, Math.round(r.w / z)), dh: Math.max(30, Math.round(r.h / z)) }
+    const id = t === 'sticky' ? els.add({ ...base, kind: 'sticky', text: '', color: STICKY_COLORS[0] }) : els.add({ ...base, kind: 'shape', shape, text: '' })
+    setSelectedEl(id); setTool('select')
+  }
   const placeTool = (t: Tool, cx: number, cy: number): string | undefined => {
     const els = useElementStore.getState()
     const base = { scopeId, z: topZ() }
@@ -1165,6 +1180,8 @@ export default function Whiteboard(): JSX.Element {
           <DrawLayer active={tool === 'draw' || tool === 'erase'} eraseMode={tool === 'erase'} color={penColor} width={3}
             canvasRef={canvasRef} onStrokeDone={onStrokeDone} onEraseAt={onEraseAt} />
           <MarqueeLayer active={tool === 'marquee'} onDone={() => setTool('select')} />
+          <DragRectLayer active={editable && (tool === 'shape' || tool === 'sticky')} square
+            onRect={(r) => drawTool(tool, r)} onTap={(p) => { const b = toBoard(p.x, p.y); if (b) placeTool(tool, b.x, b.y) }} />
           {!page && (
             <div className="wb-views" role="tablist" aria-label="How the cards are shown">
               {VIEW_MODES.map((v) => <button key={v.id} role="tab" aria-selected={viewMode === v.id} className={viewMode === v.id ? 'is-on' : ''} onClick={() => setViewMode(v.id)}>{v.label}</button>)}

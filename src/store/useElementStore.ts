@@ -13,7 +13,7 @@ const newId = (): string => 'e' + Date.now().toString(36) + Math.random().toStri
 
 // Distributive, so each element kind keeps its own fields when `id` is left out.
 type NewElement = BoardElement extends infer E ? (E extends BoardElement ? Omit<E, 'id'> : never) : never
-type ElementPatch = { text?: string; color?: string; x?: number; y?: number; z?: number; groups?: ChecklistGroup[]; cards?: KanbanCard[]; title?: string; label?: string; columns?: TableColumn[]; rows?: TableRow[]; body?: string; links?: PageLink[]; fill?: string; line?: string; w?: number; h?: number; dw?: number; dh?: number; dir?: 'rows' | 'cols'; lanes?: PoolLane[] }
+type ElementPatch = { text?: string; color?: string; x?: number; y?: number; z?: number; groups?: ChecklistGroup[]; cards?: KanbanCard[]; title?: string; label?: string; columns?: TableColumn[]; rows?: TableRow[]; body?: string; links?: PageLink[]; fill?: string; line?: string; w?: number; h?: number; dw?: number; dh?: number; rot?: number; dir?: 'rows' | 'cols'; lanes?: PoolLane[] }
 
 interface ElementStore {
   elements: BoardElement[]

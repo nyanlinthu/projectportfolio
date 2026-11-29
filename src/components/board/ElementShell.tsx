@@ -58,15 +58,34 @@ export default function Shell({ el, selected, onTap, className, children, resize
     const up = (): void => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up) }
     handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
   }
+  // Rotation handle above the top edge: the angle follows the pointer around the element's centre; Shift snaps to 15°.
+  const startRotate = (e: React.PointerEvent<HTMLSpanElement>): void => {
+    e.stopPropagation(); e.preventDefault()
+    const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    const angle = (x: number, y: number): number => (Math.atan2(y - cy, x - cx) * 180) / Math.PI + 90
+    const a0 = angle(e.clientX, e.clientY) - (el.rot ?? 0)
+    const handle = e.currentTarget
+    handle.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent): void => {
+      let a = angle(ev.clientX, ev.clientY) - a0
+      if (ev.shiftKey) a = Math.round(a / 15) * 15
+      a = ((Math.round(a) % 360) + 360) % 360
+      update(el.id, { rot: a })
+    }
+    const up = (): void => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up) }
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
+  }
+  const rotatable = el.kind !== 'connector' && el.kind !== 'stroke' && el.kind !== 'pool'
   // Stacking goes through a CSS variable, not an inline z-index: the drag hook writes inline z-index itself while
   // carrying and clears it afterwards, which would wipe out (or go stale against) a value set here.
   return (
     <div ref={drag.ref} data-rel-id={el.id} className={`freeform-el wb-el ${className ?? ''} ${selected ? 'is-selected' : ''} ${picked ? 'is-picked' : ''} ${resize && el.dw ? 'has-size' : ''}`}
-      style={{ ...drag.style, left: el.x, top: el.y, '--z': el.z ?? 0,
+      style={{ ...drag.style, left: el.x, top: el.y, '--z': el.z ?? 0, ...(el.rot ? { rotate: `${el.rot}deg` } : {}),
         ...(resize && el.dw ? { width: el.dw, maxWidth: 'none' } : {}), ...(resize === 'both' && el.dh ? { minHeight: el.dh, '--dh': `${el.dh}px` } : {}) } as React.CSSProperties} {...drag.handlers}>
       {children}
       {resize && selected && (resize === 'width' ? CORNERS : DIRS).map((d) =>
         <span key={d} className="wb-resize" role="slider" aria-label="Drag to resize" style={handlePos(d)} onPointerDown={startResize(d)} />)}
+      {rotatable && selected && <span className="wb-rotate" role="slider" aria-label="Drag to rotate (Shift snaps to 15°)" aria-valuenow={el.rot ?? 0} onPointerDown={startRotate} />}
       <PeerMark id={el.id} />
     </div>
   )

@@ -66,7 +66,9 @@ export type { Status }
  */
 interface ElementBase { id: string; scopeId: string; x: number; y: number; /** stacking order, shared with cards */ z?: number
   /** size the person dragged it to (text, sticky, shape, image, page); unset = natural size */
-  dw?: number; dh?: number }
+  dw?: number; dh?: number
+  /** rotation in degrees, clockwise; unset = upright */
+  rot?: number }
 export interface TextEl extends ElementBase { kind: 'text'; text: string; links?: PageLink[] }
 export interface StickyEl extends ElementBase { kind: 'sticky'; text: string; color: string; links?: PageLink[] }
 /** `path` is an SVG path in canvas units as drawn; x/y is how far it has been shifted since. */
