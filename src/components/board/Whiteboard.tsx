@@ -791,12 +791,22 @@ export default function Whiteboard(): JSX.Element {
   const pasteEntity = (json: string): boolean => {
     const made = pastePayload(json, pasteSpot(), { scopeId, focusId: focus.id, selectedNodeId: useBoardStore.getState().selectedId, allowNodes: editable && !page && viewMode === 'tree' })
     if (!made) return false
-    if (made.elementId) { setSelectedEl(made.elementId); select(null) } else if (made.nodeId) { setSelectedEl(null); select(made.nodeId) }
+    if (made.elementIds) { setSelectedEl(null); select(null); usePicked.setState({ ids: made.elementIds }) }
+    else if (made.elementId) { setSelectedEl(made.elementId); select(null) } else if (made.nodeId) { setSelectedEl(null); select(made.nodeId) }
     return true
   }
   // Cmd/Ctrl+D: a copy of the selected item, offset down and right of the original, and selected
   const duplicate = (): void => {
     const nodeId = useBoardStore.getState().selectedId
+    const picked = usePicked.getState().ids
+    if (picked.length > 1) { // a multi-selection duplicates as a group, offset from where it is
+      const group = copyPayload({ ids: picked })
+      const els = useElementStore.getState().elements.filter((e) => picked.includes(e.id) && e.kind !== 'connector')
+      if (!group || !els.length) return
+      const made = pastePayload(group.json, { x: Math.min(...els.map((e) => e.x)) + 24, y: Math.min(...els.map((e) => e.y)) + 24 }, { scopeId, focusId: focus.id, selectedNodeId: null, allowNodes: false })
+      if (made?.elementIds) { setSelectedEl(null); usePicked.setState({ ids: made.elementIds }) }
+      return
+    }
     const data = copyPayload({ elementId: selectedEl, nodeId })
     if (!data) return
     const src = selectedEl ? useElementStore.getState().elements.find((e) => e.id === selectedEl) : nodeId ? useBoardStore.getState().nodes[nodeId] : undefined
@@ -870,7 +880,7 @@ export default function Whiteboard(): JSX.Element {
     const onCopy = (e: ClipboardEvent): void => {
       const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement | null)?.tagName ?? '')
       if (typing || !e.clipboardData || window.getSelection()?.toString()) return
-      const data = copyPayload({ elementId: pasteRef.current.selectedEl, nodeId: useBoardStore.getState().selectedId })
+      const data = copyPayload({ elementId: pasteRef.current.selectedEl, nodeId: useBoardStore.getState().selectedId, ids: usePicked.getState().ids })
       if (!data) return
       e.preventDefault()
       e.clipboardData.setData(CLIP_TYPE, data.json)

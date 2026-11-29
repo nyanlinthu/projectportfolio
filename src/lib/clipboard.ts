@@ -10,11 +10,22 @@ import { BoardElement, BoardNode } from '@/types'
  */
 export const CLIP_TYPE = 'application/x-projectportfolio'
 type Clip = { kind: 'element'; el: BoardElement } | { kind: 'nodes'; rootId: string; nodes: BoardNode[] }
+  /** a multi-selection of board items, with the arrows that run between them */
+  | { kind: 'group'; els: BoardElement[] }
 
 const rid = (p: string): string => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
 /** What Cmd/Ctrl+C puts on the clipboard for the selected thing, or null when it cannot be copied. */
-export function copyPayload(sel: { elementId?: string | null; nodeId?: string | null }): { json: string; text: string } | null {
+export function copyPayload(sel: { elementId?: string | null; nodeId?: string | null; ids?: string[] }): { json: string; text: string } | null {
+  if (sel.ids && sel.ids.length > 1) {
+    const all = useElementStore.getState().elements, picked = new Set(sel.ids)
+    const items = all.filter((e) => picked.has(e.id) && e.kind !== 'connector')
+    if (!items.length) return null
+    const inGroup = new Set(items.map((e) => e.id))
+    const arrows = all.filter((e) => e.kind === 'connector' && inGroup.has(e.fromId) && inGroup.has(e.toId))
+    const text = items.map((e) => ('text' in e && typeof e.text === 'string' ? e.text : 'title' in e && typeof e.title === 'string' ? e.title : '')).filter(Boolean).join('\n')
+    return { json: JSON.stringify({ kind: 'group', els: [...items, ...arrows] } satisfies Clip), text: text || `${items.length} items` }
+  }
   if (sel.elementId) {
     const el = useElementStore.getState().elements.find((e) => e.id === sel.elementId)
     if (!el || el.kind === 'connector') return null // an arrow is nothing without its two ends
@@ -35,9 +46,28 @@ export function copyPayload(sel: { elementId?: string | null; nodeId?: string | 
  * whole branch) goes under the selected card when that is a fitting parent, else beside the original, else under
  * the open card. Returns what to select, or null when it did not fit anywhere.
  */
-export function pastePayload(json: string, at: { x: number; y: number }, ctx: { scopeId: string; focusId: string; selectedNodeId: string | null; allowNodes: boolean }): { elementId?: string; nodeId?: string } | null {
+export function pastePayload(json: string, at: { x: number; y: number }, ctx: { scopeId: string; focusId: string; selectedNodeId: string | null; allowNodes: boolean }): { elementId?: string; nodeId?: string; elementIds?: string[] } | null {
   let clip: Clip
   try { clip = JSON.parse(json) as Clip } catch { return null }
+  if (clip.kind === 'group' && Array.isArray(clip.els)) {
+    // the group keeps its layout: its top-left corner lands at the paste point; arrows re-join the copies
+    const items = clip.els.filter((e) => e.kind !== 'connector')
+    if (!items.length) return null
+    const x0 = Math.min(...items.map((e) => e.x)), y0 = Math.min(...items.map((e) => e.y))
+    const store = useElementStore.getState(), ids = new Map<string, string>(), z = topZ()
+    type NewEl = Parameters<typeof store.add>[0]
+    items.forEach((e, i) => {
+      const { id, ...rest } = e
+      ids.set(id, store.add({ ...rest, scopeId: ctx.scopeId, x: at.x + e.x - x0, y: at.y + e.y - y0, z: z + i } as NewEl))
+    })
+    for (const a of clip.els) {
+      if (a.kind !== 'connector' || !ids.has(a.fromId) || !ids.has(a.toId)) continue
+      const { id: _id, ...rest } = a
+      void _id
+      store.add({ ...rest, scopeId: ctx.scopeId, fromId: ids.get(a.fromId) as string, toId: ids.get(a.toId) as string } as NewEl)
+    }
+    return { elementIds: [...ids.values()] }
+  }
   if (clip.kind === 'element' && clip.el) {
     const { id: _old, ...rest } = clip.el
     void _old
