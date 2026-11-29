@@ -865,17 +865,21 @@ export default function Whiteboard(): JSX.Element {
       }
       if (e.key === 'Escape') { setTool('select'); setConnectFrom(null); if (!typing) setSelectedEl(null) }
       if (e.key === 'Escape') usePicked.getState().clear()
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && usePicked.getState().ids.length && pasteRef.current.editable) {
-        // everything picked goes: board elements, and cards with what hangs under them (never the card the board is open into)
-        const es = useElementStore.getState(), bs = useBoardStore.getState(), ids = usePicked.getState().ids
-        for (const id of ids) {
-          if (es.elements.some((x) => x.id === id)) es.remove(id)
-          else if (bs.nodes[id] && id !== ROOT_ID && id !== focusRef.current) useBoardStore.getState().deleteNode(id)
-        }
-        select(null)
-        usePicked.getState().clear(); return
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && pasteRef.current.editable) deleteSelection(false)
+    }
+    // Delete / Backspace, and the second half of a cut. Everything picked goes: board elements, and cards with what
+    // hangs under them (never the card the board is open into). Without a group: the selected item; a cut also takes
+    // a single selected card. One burst, so one Cmd+Z brings it all back.
+    const deleteSelection = (cut: boolean): void => {
+      const es = useElementStore.getState(), bs = useBoardStore.getState(), ids = usePicked.getState().ids
+      const dropNode = (id: string): void => { if (bs.nodes[id] && id !== ROOT_ID && id !== focusRef.current) useBoardStore.getState().deleteNode(id) }
+      if (ids.length) {
+        for (const id of ids) { if (es.elements.some((x) => x.id === id)) es.remove(id); else dropNode(id) }
+        select(null); usePicked.getState().clear(); return
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) setSelectedEl((id) => { if (id) useElementStore.getState().remove(id); return null })
+      const el = pasteRef.current.selectedEl
+      if (el) { es.remove(el); setSelectedEl(null); return }
+      if (cut && bs.selectedId) { dropNode(bs.selectedId); select(null) }
     }
     const onCopy = (e: ClipboardEvent): void => {
       const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement | null)?.tagName ?? '')
@@ -886,10 +890,22 @@ export default function Whiteboard(): JSX.Element {
       e.clipboardData.setData(CLIP_TYPE, data.json)
       e.clipboardData.setData('text/plain', data.text)
     }
+    // Cmd/Ctrl+X: copy, then remove what was copied (Cmd/Ctrl+Z puts it back; pasting elsewhere moves it)
+    const onCut = (e: ClipboardEvent): void => {
+      const typing = /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement | null)?.tagName ?? '')
+      if (typing || !e.clipboardData || window.getSelection()?.toString() || !pasteRef.current.editable) return
+      const data = copyPayload({ elementId: pasteRef.current.selectedEl, nodeId: useBoardStore.getState().selectedId, ids: usePicked.getState().ids })
+      if (!data) return
+      e.preventDefault()
+      e.clipboardData.setData(CLIP_TYPE, data.json)
+      e.clipboardData.setData('text/plain', data.text)
+      deleteSelection(true)
+    }
     window.addEventListener('copy', onCopy)
+    window.addEventListener('cut', onCut)
     window.addEventListener('paste', onPaste)
     window.addEventListener('keydown', onKey)
-    return () => { document.documentElement.removeEventListener('mouseleave', onAway); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('focusin', onFocusIn); document.removeEventListener('focusout', onFocusOut); window.removeEventListener('copy', onCopy); window.removeEventListener('paste', onPaste); window.removeEventListener('keydown', onKey); window.removeEventListener('pointermove', onPointer); window.removeEventListener('pointerdown', onPointer) }
+    return () => { document.documentElement.removeEventListener('mouseleave', onAway); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('focusin', onFocusIn); document.removeEventListener('focusout', onFocusOut); window.removeEventListener('copy', onCopy); window.removeEventListener('cut', onCut); window.removeEventListener('paste', onPaste); window.removeEventListener('keydown', onKey); window.removeEventListener('pointermove', onPointer); window.removeEventListener('pointerdown', onPointer) }
   }, [])
 
   // ---- working together: tell teammates where this tab is, and go to where they are -------------------------
