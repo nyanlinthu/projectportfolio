@@ -2,12 +2,11 @@ import { useLayoutEffect, useState } from 'react'
 import { domOf, usePicked } from '@/store/usePicked'
 import { useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
+import { DIRS, Dir, handlePos } from './resizeHandles'
 
 /** Where the board is on screen, so DOM rectangles can be turned into board coordinates. */
 export interface BoardView { zoom: number; pan: { x: number; y: number }; left: number; top: number }
 type Box = { x: number; y: number; w: number; h: number }
-type Dir = 'n' | 'e' | 's' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
-const DIRS: Dir[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const SIZED = new Set(['text', 'sticky', 'shape', 'page'])
 
 const rectOf = (id: string, v: BoardView): Box | null => {
@@ -83,13 +82,9 @@ export default function GroupResize({ getView, tick }: { getView: () => BoardVie
     handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
   }
 
-  const pos = (d: Dir): React.CSSProperties => ({
-    left: d.includes('w') ? 0 : d.includes('e') ? '100%' : '50%', top: d.includes('n') ? 0 : d.includes('s') ? '100%' : '50%',
-    cursor: d === 'n' || d === 's' ? 'ns-resize' : d === 'e' || d === 'w' ? 'ew-resize' : d === 'nw' || d === 'se' ? 'nwse-resize' : 'nesw-resize',
-  })
   return (
     <div className="wb-group" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
-      {DIRS.map((d) => <span key={d} className="wb-group-h" style={pos(d)} onPointerDown={start(d)} />)}
+      {DIRS.map((d) => <span key={d} className="wb-group-h" style={handlePos(d)} onPointerDown={start(d)} />)}
     </div>
   )
 }

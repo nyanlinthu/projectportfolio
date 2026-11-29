@@ -180,7 +180,7 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-group { position: absolute; z-index: 99990; border: 1.5px solid var(--gold); pointer-events: none; }
 .wb-group-h { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--gold); border: 2px solid #16294E; border-radius: 2px; pointer-events: auto; touch-action: none; }
 .wb-group-h::after { content: ''; position: absolute; inset: -8px; }
-.wb-resize { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 2px solid #16294E; cursor: nwse-resize; touch-action: none; z-index: 2; }
+.wb-resize { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--gold); border: 2px solid #16294E; touch-action: none; z-index: 2; }
 .wb-resize::after { content: ''; position: absolute; inset: -10px; } /* a bigger touch target than it looks */
 .wb-image.has-size img, .wb-image img { max-width: none; }
 .wb-writable textarea { display: block; width: 100%; background: transparent; border: 0; outline: 0; resize: none; overflow: hidden; color: inherit; font: inherit; user-select: text; -webkit-user-select: text; }

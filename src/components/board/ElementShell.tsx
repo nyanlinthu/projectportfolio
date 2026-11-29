@@ -3,12 +3,13 @@ import { topZ } from '@/lib/stack'
 import { isOnPool, useElementStore } from '@/store/useElementStore'
 import { BoardElement } from '@/types'
 import { PeerMark } from './Presence'
+import { CORNERS, DIRS, Dir, handlePos } from './resizeHandles'
 import { endPoolDrag, groupMoved, pick, pickModifier, usePicked } from '@/store/usePicked'
 
 export const DRAG_Z = 100000 // above any stacking value while something is being carried
 
 interface ShellProps { el: BoardElement; selected: boolean; onTap: () => void; className?: string; children: React.ReactNode
-  /** show a corner handle when selected: 'both' sets width and height, 'width' keeps the aspect ratio (images) */
+  /** show resize handles when selected: 'both' = all edges and corners (width and height), 'width' = corners only, keeping the aspect ratio (images) */
   resize?: 'both' | 'width' }
 
 const MIN_W = 60, MIN_H = 30
@@ -33,17 +34,26 @@ export default function Shell({ el, selected, onTap, className, children, resize
       groupMoved(el.id, dx, dy)
     },
     onTap: () => { if (pickModifier()) pick(el.id); else onTap() }, liftScale: 1.02, dragZ: DRAG_Z })
-  // Corner handle. The board may be zoomed, so screen pixels are divided by the element's on-screen scale.
-  const startResize = (e: React.PointerEvent<HTMLSpanElement>): void => {
+  // Edge and corner handles. Dragging a west/north handle also moves the element so the opposite side stays put.
+  // The board may be zoomed, so screen pixels are divided by the element's on-screen scale.
+  const startResize = (dir: Dir) => (e: React.PointerEvent<HTMLSpanElement>): void => {
     e.stopPropagation(); e.preventDefault()
     const box = (e.currentTarget.parentElement as HTMLElement)
     const r = box.getBoundingClientRect(), scale = box.offsetWidth ? r.width / box.offsetWidth : 1
-    const w0 = box.offsetWidth, h0 = box.offsetHeight, sx = e.clientX, sy = e.clientY
+    const w0 = box.offsetWidth, h0 = box.offsetHeight, x0 = el.x, y0 = el.y, sx = e.clientX, sy = e.clientY
+    const east = dir.includes('e'), west = dir.includes('w'), south = dir.includes('s'), north = dir.includes('n')
     const handle = e.currentTarget
     handle.setPointerCapture(e.pointerId)
     const move = (ev: PointerEvent): void => {
-      const w = Math.max(MIN_W, Math.round(w0 + (ev.clientX - sx) / scale))
-      update(el.id, resize === 'width' ? { dw: w } : { dw: w, dh: Math.max(MIN_H, Math.round(h0 + (ev.clientY - sy) / scale)) })
+      const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale
+      const w = Math.max(MIN_W, Math.round(east ? w0 + dx : west ? w0 - dx : w0))
+      if (resize === 'width') { // aspect kept: height follows width
+        const h = Math.round(w * (h0 / w0))
+        update(el.id, { dw: w, x: west ? x0 + (w0 - w) : x0, y: north ? y0 + (h0 - h) : y0 })
+        return
+      }
+      const h = Math.max(MIN_H, Math.round(south ? h0 + dy : north ? h0 - dy : h0))
+      update(el.id, { dw: w, dh: h, x: west ? x0 + (w0 - w) : x0, y: north ? y0 + (h0 - h) : y0 })
     }
     const up = (): void => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up) }
     handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
@@ -55,7 +65,8 @@ export default function Shell({ el, selected, onTap, className, children, resize
       style={{ ...drag.style, left: el.x, top: el.y, '--z': el.z ?? 0,
         ...(resize && el.dw ? { width: el.dw, maxWidth: 'none' } : {}), ...(resize === 'both' && el.dh ? { minHeight: el.dh, '--dh': `${el.dh}px` } : {}) } as React.CSSProperties} {...drag.handlers}>
       {children}
-      {resize && selected && <span className="wb-resize" role="slider" aria-label="Drag to resize" onPointerDown={startResize} />}
+      {resize && selected && (resize === 'width' ? CORNERS : DIRS).map((d) =>
+        <span key={d} className="wb-resize" role="slider" aria-label="Drag to resize" style={handlePos(d)} onPointerDown={startResize(d)} />)}
       <PeerMark id={el.id} />
     </div>
   )
