@@ -199,7 +199,7 @@ function KanbanBoard({ el, selected, onSelect, onOpenRow }: { el: KanbanEl; sele
   const update = useElementStore((s) => s.update)
   const cards = el.cards ?? []
   return (
-    <Shell el={el} selected={selected} className="wb-kanban" onTap={() => onSelect(selected ? null : el.id)}>
+    <Shell el={el} selected={selected} className="wb-kanban" resize="both" onTap={() => onSelect(selected ? null : el.id)}>
       <div className="wb-kanban-head">
         <span>Board</span>
         <input value={el.title ?? ''} placeholder="Name this board" maxLength={60} aria-label="Board name"

@@ -25,6 +25,7 @@ import LaneBar from './LaneBar'
 import { PoolTools } from './Elements'
 import Elements from './Elements'
 import GroupResize from './GroupResize'
+import MarqueeLayer from './MarqueeLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
 import PlansSheet from './PlansSheet'
@@ -1136,6 +1137,7 @@ export default function Whiteboard(): JSX.Element {
         </MobileCanvas>
           <DrawLayer active={tool === 'draw' || tool === 'erase'} eraseMode={tool === 'erase'} color={penColor} width={3}
             canvasRef={canvasRef} onStrokeDone={onStrokeDone} onEraseAt={onEraseAt} />
+          <MarqueeLayer active={tool === 'marquee'} onDone={() => setTool('select')} />
           {!page && (
             <div className="wb-views" role="tablist" aria-label="How the cards are shown">
               {VIEW_MODES.map((v) => <button key={v.id} role="tab" aria-selected={viewMode === v.id} className={viewMode === v.id ? 'is-on' : ''} onClick={() => setViewMode(v.id)}>{v.label}</button>)}

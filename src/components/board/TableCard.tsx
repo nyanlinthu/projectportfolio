@@ -154,7 +154,7 @@ export default function TableCard({ el, selected, onSelect, onOpenRow }: TableCa
   }, [typingFormula, editRaw, caret])
 
   return (
-    <Shell el={el} selected={selected} className="wb-table" onTap={() => onSelect(selected ? null : el.id)}>
+    <Shell el={el} selected={selected} className="wb-table" resize="both" onTap={() => onSelect(selected ? null : el.id)}>
       <div className="wb-table-head">
         <span>Table</span>
         <input value={el.title ?? ''} placeholder="Name this table" maxLength={60} aria-label="Table name"

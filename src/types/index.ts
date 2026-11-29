@@ -127,4 +127,4 @@ export interface LinkEl extends ElementBase { kind: 'link'; key: string; title: 
 export interface PoolLane { id: string; title: string; /** relative size among the lanes (default 1); the dividers between lanes are dragged to change it */ size?: number }
 export interface PoolEl extends ElementBase { kind: 'pool'; title?: string; dir: 'rows' | 'cols'; w: number; h: number; lanes: PoolLane[] }
 export type BoardElement = PoolEl | LinkEl | TextEl | StickyEl | StrokeEl | ImageEl | KanbanEl | ChecklistEl | ShapeEl | ConnectorEl | TableEl | PageEl
-export type Tool = 'select' | 'text' | 'sticky' | 'checklist' | 'shape' | 'connect' | 'draw' | 'erase' | 'kanban' | 'table' | 'page' | 'pool'
+export type Tool = 'select' | 'marquee' | 'text' | 'sticky' | 'checklist' | 'shape' | 'connect' | 'draw' | 'erase' | 'kanban' | 'table' | 'page' | 'pool'

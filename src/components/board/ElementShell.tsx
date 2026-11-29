@@ -61,7 +61,7 @@ export default function Shell({ el, selected, onTap, className, children, resize
   // Stacking goes through a CSS variable, not an inline z-index: the drag hook writes inline z-index itself while
   // carrying and clears it afterwards, which would wipe out (or go stale against) a value set here.
   return (
-    <div ref={drag.ref} data-rel-id={el.id} className={`freeform-el wb-el ${className ?? ''} ${selected ? 'is-selected' : ''} ${picked ? 'is-picked' : ''}`}
+    <div ref={drag.ref} data-rel-id={el.id} className={`freeform-el wb-el ${className ?? ''} ${selected ? 'is-selected' : ''} ${picked ? 'is-picked' : ''} ${resize && el.dw ? 'has-size' : ''}`}
       style={{ ...drag.style, left: el.x, top: el.y, '--z': el.z ?? 0,
         ...(resize && el.dw ? { width: el.dw, maxWidth: 'none' } : {}), ...(resize === 'both' && el.dh ? { minHeight: el.dh, '--dh': `${el.dh}px` } : {}) } as React.CSSProperties} {...drag.handlers}>
       {children}

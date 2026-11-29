@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react'
-import { Eraser, FileText, Image as ImageIcon, Kanban, LayoutPanelTop, ListChecks, MousePointer2, MoveUpRight, Pencil, Rows3, Shapes, StickyNote, Table2, Trash2, Type } from 'lucide-react'
+import { Eraser, FileText, Image as ImageIcon, Kanban, LayoutPanelTop, ListChecks, MousePointer2, MoveUpRight, SquareDashedMousePointer, Pencil, Rows3, Shapes, StickyNote, Table2, Trash2, Type } from 'lucide-react'
 import { Tool } from '@/types'
 
 interface ToolbarProps {
@@ -17,6 +17,7 @@ interface ToolbarProps {
 
 const TOOLS: { id: Tool; label: string; Icon: typeof Type }[] = [
   { id: 'select', label: 'Move and select', Icon: MousePointer2 },
+  { id: 'marquee', label: 'Box select: drag a rectangle to pick everything inside, then drag to move them together (Shift adds)', Icon: SquareDashedMousePointer },
   { id: 'page', label: 'Page: tap the board to place', Icon: FileText },
   { id: 'text', label: 'Text: tap the board to place', Icon: Type },
   { id: 'sticky', label: 'Sticky note: tap the board to place', Icon: StickyNote },
