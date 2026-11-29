@@ -50,7 +50,7 @@ function Writable({ el, selected, onSelect, className, style, backdrop, keepEmpt
   }
 
   return (
-    <Shell el={el} selected={selected} className={className} onTap={() => { if (selected) setEditing(true); else onSelect(el.id) }}>
+    <Shell el={el} selected={selected} className={className} resize="both" onTap={() => { if (selected) setEditing(true); else onSelect(el.id) }}>
       {backdrop}
       <div style={style} className="wb-writable">
         {editing ? (
@@ -80,9 +80,9 @@ function ShapeOutline({ shape }: { shape: ShapeEl['shape'] }): JSX.Element {
 }
 
 function ImageCard({ el, selected, onSelect }: { el: ImageEl; selected: boolean; onSelect: (id: string | null) => void }): JSX.Element {
-  const shown = Math.min(320, el.w)
+  const shown = el.dw ?? Math.min(320, el.w)
   return (
-    <Shell el={el} selected={selected} className="wb-image" onTap={() => onSelect(selected ? null : el.id)}>
+    <Shell el={el} selected={selected} className="wb-image" resize="width" onTap={() => onSelect(selected ? null : el.id)}>
       <img src={el.src} alt="" draggable={false} style={{ width: shown, height: Math.round((shown / el.w) * el.h) }} />
     </Shell>
   )
@@ -126,7 +126,7 @@ function ChecklistCard({ el, selected, onSelect }: { el: ChecklistEl; selected: 
 /** A standalone page as it sits on the board: its title and the first lines. Tap it again once selected to open it. */
 function PageCard({ el, selected, onSelect, onOpen }: { el: PageEl; selected: boolean; onSelect: (id: string | null) => void; onOpen: (id: string) => void }): JSX.Element {
   return (
-    <Shell el={el} selected={selected} className="wb-page" onTap={() => (selected ? onOpen(el.id) : onSelect(el.id))}>
+    <Shell el={el} selected={selected} className="wb-page" resize="both" onTap={() => (selected ? onOpen(el.id) : onSelect(el.id))}>
       <div className="wb-page-head"><span>Page</span>{!!el.links?.length && <span>{el.links.length} link{el.links.length === 1 ? '' : 's'}</span>}</div>
       <div className="wb-page-title">{el.title || 'Untitled'}</div>
       {el.body && <div className="wb-page-preview">{el.body}</div>}

@@ -64,7 +64,9 @@ export type { Status }
  * kanban widget. Each belongs to the card the board was opened into when it was made (`scopeId`), so it shows
  * whenever that card is on the board and travels with it when the branch is moved.
  */
-interface ElementBase { id: string; scopeId: string; x: number; y: number; /** stacking order, shared with cards */ z?: number }
+interface ElementBase { id: string; scopeId: string; x: number; y: number; /** stacking order, shared with cards */ z?: number
+  /** size the person dragged it to (text, sticky, shape, image, page); unset = natural size */
+  dw?: number; dh?: number }
 export interface TextEl extends ElementBase { kind: 'text'; text: string; links?: PageLink[] }
 export interface StickyEl extends ElementBase { kind: 'sticky'; text: string; color: string; links?: PageLink[] }
 /** `path` is an SVG path in canvas units as drawn; x/y is how far it has been shifted since. */

@@ -785,8 +785,18 @@ export default function Whiteboard(): JSX.Element {
     if (made.elementId) { setSelectedEl(made.elementId); select(null) } else if (made.nodeId) { setSelectedEl(null); select(made.nodeId) }
     return true
   }
-  const pasteRef = useRef({ addImage, addPastedText, pasteEntity, selectedEl, editable })
-  pasteRef.current = { addImage, addPastedText, pasteEntity, selectedEl, editable }
+  // Cmd/Ctrl+D: a copy of the selected item, offset down and right of the original, and selected
+  const duplicate = (): void => {
+    const nodeId = useBoardStore.getState().selectedId
+    const data = copyPayload({ elementId: selectedEl, nodeId })
+    if (!data) return
+    const src = selectedEl ? useElementStore.getState().elements.find((e) => e.id === selectedEl) : nodeId ? useBoardStore.getState().nodes[nodeId] : undefined
+    if (!src) return
+    const made = pastePayload(data.json, { x: src.x + 24, y: src.y + 24 }, { scopeId, focusId: focus.id, selectedNodeId: nodeId, allowNodes: editable && !page && viewMode === 'tree' })
+    if (made?.elementId) { setSelectedEl(made.elementId); select(null) } else if (made?.nodeId) { setSelectedEl(null); select(made.nodeId) }
+  }
+  const pasteRef = useRef({ addImage, addPastedText, pasteEntity, duplicate, selectedEl, editable })
+  pasteRef.current = { addImage, addPastedText, pasteEntity, duplicate, selectedEl, editable }
   useEffect(() => {
     // Cmd/Ctrl+V anywhere on the board: an image becomes an image, text becomes a text label.
     // While the cursor is in a typing field, text pastes are left alone so the field receives them.
@@ -832,6 +842,7 @@ export default function Whiteboard(): JSX.Element {
         const k = e.key.toLowerCase()
         if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
         if (k === 'y') { e.preventDefault(); redo(); return }
+        if (k === 'd') { e.preventDefault(); pasteRef.current.duplicate(); return }
       }
       if (e.key === 'Escape') { setTool('select'); setConnectFrom(null); if (!typing) setSelectedEl(null) }
       if (e.key === 'Escape') usePicked.getState().clear()

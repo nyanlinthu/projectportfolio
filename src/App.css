@@ -177,13 +177,16 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-node { position: absolute; z-index: var(--z, 0); }
 .wb-el { z-index: var(--z, 0); position: absolute; cursor: grab; user-select: none; -webkit-user-select: none; border-radius: 3px; }
 .wb-el.is-selected { outline: 2px solid var(--gold); outline-offset: 3px; }
+.wb-resize { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 2px solid #16294E; cursor: nwse-resize; touch-action: none; z-index: 2; }
+.wb-resize::after { content: ''; position: absolute; inset: -10px; } /* a bigger touch target than it looks */
+.wb-image.has-size img, .wb-image img { max-width: none; }
 .wb-writable textarea { display: block; width: 100%; background: transparent; border: 0; outline: 0; resize: none; overflow: hidden; color: inherit; font: inherit; user-select: text; -webkit-user-select: text; }
 .wb-writable-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .wb-text { min-width: 120px; max-width: 320px; padding: 4px 6px; color: var(--cream); font: 500 17px/1.4 var(--sans); }
 .wb-text textarea { min-width: 200px; font-size: 17px; }
 .wb-text textarea::placeholder { color: var(--gray); }
 .wb-sticky { width: 170px; box-shadow: 0 8px 18px rgba(8,16,36,.45); }
-.wb-sticky .wb-writable { min-height: 120px; padding: 12px; border-radius: 3px; color: #16294E; font: 500 16px/1.35 var(--sans); }
+.wb-sticky .wb-writable { min-height: var(--dh, 120px); padding: 12px; border-radius: 3px; color: #16294E; font: 500 16px/1.35 var(--sans); }
 .wb-sticky textarea::placeholder { color: rgba(22,41,78,.5); }
 .wb-image img { display: block; border-radius: 3px; border: 1px solid var(--rule); box-shadow: 0 8px 18px rgba(8,16,36,.45); -webkit-user-drag: none; }
 .wb-kanban { background: var(--panel); border: 1px solid var(--rule); border-top: 3px solid var(--gold); padding: 10px 10px 12px; box-shadow: 0 8px 22px rgba(8,16,36,.45); }
