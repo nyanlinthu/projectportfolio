@@ -224,6 +224,8 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-tools button.is-danger { color: #E8796C; }
 .wb-tools button:disabled { opacity: .25; cursor: default; }
 .wb-swatches button { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.wb-swatch-label { align-self: center; padding: 0 6px; font: 600 11px var(--sans); color: var(--gray); text-transform: uppercase; letter-spacing: .06em; }
+.wb-swatches i.is-none { background: linear-gradient(135deg, transparent 45%, #C0392B 45% 55%, transparent 55%); border-color: var(--gray); }
 .wb-swatches i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; }
 .wb-swatches button.is-on i { border-color: var(--cream); box-shadow: 0 0 0 2px var(--bg) inset; }
 .wb-full { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 46; padding: 10px 12px; background: var(--red); color: #fff; font-size: 13px; border-radius: 3px; }

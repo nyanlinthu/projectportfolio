@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
-import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
+import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Diamond, RectangleHorizontal, Square } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
@@ -949,10 +949,11 @@ export default function Whiteboard(): JSX.Element {
     setTool(t)
   }
   // ---- the row above the tools: whatever is relevant to what you are doing right now ------------------------
-  const swatchRow = (colors: string[], current: string, onPick: (c: string) => void): JSX.Element => (
-    <div key="swatches" className="wb-swatches" role="group" aria-label="Colour">
+  const swatchRow = (colors: string[], current: string, onPick: (c: string) => void, label?: string): JSX.Element => (
+    <div key={label ?? 'swatches'} className="wb-swatches" role="group" aria-label={label ?? 'Colour'}>
+      {label && <span className="wb-swatch-label">{label}</span>}
       {colors.map((c) => (
-        <button key={c} onClick={() => onPick(c)} aria-label={`Colour ${c}`} aria-pressed={c === current} className={c === current ? 'is-on' : ''}><i style={{ background: c }} /></button>
+        <button key={c} onClick={() => onPick(c)} aria-label={c === 'none' ? `${label ?? 'Colour'}: none` : `Colour ${c}`} aria-pressed={c === current} className={c === current ? 'is-on' : ''}><i className={c === 'none' ? 'is-none' : ''} style={c === 'none' ? undefined : { background: c }} /></button>
       ))}
     </div>
   )
@@ -987,6 +988,11 @@ export default function Whiteboard(): JSX.Element {
         {STACK_OPS.map(({ op, label, Icon }) => <button key={op} title={label} aria-label={label} className="wb-ctx-btn" onClick={() => restack(stackTarget, op, shownIds())}><Icon size={18} /></button>)}
       </div>)
     if (selectedElement?.kind === 'sticky') context.push(swatchRow(STICKY_COLORS, selectedElement.color, (c) => useElementStore.getState().update(selectedElement.id, { color: c })))
+    if (selectedElement?.kind === 'shape' && editable) {
+      const sh = selectedElement, up = useElementStore.getState().update
+      context.push(swatchRow(SHAPE_FILLS, sh.fill ?? '#1B3159', (c) => up(sh.id, { fill: c }), 'Fill'))
+      context.push(swatchRow(SHAPE_LINES, sh.line ?? '#F5EFE2', (c) => up(sh.id, { line: c }), 'Line'))
+    }
     if (selectedElement?.kind === 'connector') context.push(
       <input key="label" className="wb-context-input" value={selectedElement.label ?? ''} placeholder="Label this arrow (e.g. Yes)" maxLength={40}
         onChange={(e) => useElementStore.getState().update(selectedElement.id, { label: e.target.value })} />)

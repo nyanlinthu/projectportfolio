@@ -196,6 +196,8 @@ export function tidyPositions(root: BoardNode, kids: ChildMap, wrap = Infinity):
 }
 
 export const STICKY_COLORS = ['#E8C96A', '#B9CC4A', '#7FB3D5', '#E59A8C', '#F5EFE2']
+export const SHAPE_FILLS = ['none', '#1B3159', '#F5EFE2', '#C9A64B', '#7FB3D5', '#92A524', '#C0392B', '#7B1FF5']
+export const SHAPE_LINES = ['none', '#F5EFE2', '#C9A64B', '#7FB3D5', '#92A524', '#C0392B', '#16294E']
 export const PEN_COLORS = ['#F5EFE2', '#C9A64B', '#C0392B', '#92A524', '#7FB3D5']
 
 /** How far one open level pushes the cards below it. */

@@ -68,8 +68,8 @@ function Writable({ el, selected, onSelect, className, style, backdrop, keepEmpt
 }
 
 /** Flowchart outline, stretched to whatever size the text needs. */
-function ShapeOutline({ shape }: { shape: ShapeEl['shape'] }): JSX.Element {
-  const common = { fill: '#1B3159', stroke: '#F5EFE2', strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' as const }
+function ShapeOutline({ shape, fill = '#1B3159', line = '#F5EFE2' }: { shape: ShapeEl['shape']; fill?: string; line?: string }): JSX.Element {
+  const common = { fill, stroke: line, strokeWidth: line === 'none' ? 0 : 1.5, vectorEffect: 'non-scaling-stroke' as const }
   return (
     <svg className="wb-shape-bg" viewBox="0 0 100 100" preserveAspectRatio="none">
       {shape === 'diamond' ? <polygon points="50,1 99,50 50,99 1,50" {...common} />
@@ -314,7 +314,7 @@ function Elements({ elements, selectedId, onSelect, onOpenRow, onOpenPage }: Ele
         if (el.kind === 'pool') return <Pool key={el.id} el={el} selected={sel} onSelect={onSelect} />
         if (el.kind === 'text') return <Writable key={el.id} el={el} selected={sel} onSelect={onSelect} className="wb-text" />
         if (el.kind === 'sticky') return <Writable key={el.id} el={el} selected={sel} onSelect={onSelect} className="wb-sticky" style={{ background: el.color }} />
-        if (el.kind === 'shape') return <Writable key={el.id} el={el} selected={sel} onSelect={onSelect} keepEmpty className={`wb-shape wb-shape-${el.shape}`} backdrop={<ShapeOutline shape={el.shape} />} />
+        if (el.kind === 'shape') return <Writable key={el.id} el={el} selected={sel} onSelect={onSelect} keepEmpty className={`wb-shape wb-shape-${el.shape}`} backdrop={<ShapeOutline shape={el.shape} fill={el.fill} line={el.line} />} />
         if (el.kind === 'image') return <ImageCard key={el.id} el={el} selected={sel} onSelect={onSelect} />
         if (el.kind === 'checklist') return <ChecklistCard key={el.id} el={el} selected={sel} onSelect={onSelect} />
         if (el.kind === 'kanban') return <KanbanBoard key={el.id} el={el} selected={sel} onSelect={onSelect} onOpenRow={onOpenRow} />

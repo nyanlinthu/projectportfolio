@@ -78,7 +78,7 @@ export interface KanbanCard { id: string; text: string; col: number; links?: Pag
 export interface KanbanEl extends ElementBase { kind: 'kanban'; title?: string; cards?: KanbanCard[] }
 /** Flowchart shapes (draw.io style): process, start/end, decision, connector point. */
 export type ShapeKind = 'rect' | 'round' | 'diamond' | 'ellipse'
-export interface ShapeEl extends ElementBase { kind: 'shape'; shape: ShapeKind; text: string; links?: PageLink[] }
+export interface ShapeEl extends ElementBase { kind: 'shape'; shape: ShapeKind; text: string; /** 'none' = transparent; unset = the default navy */ fill?: string; /** outline colour; 'none' hides it */ line?: string; links?: PageLink[] }
 /** An arrow from one thing on the board to another: cards and elements alike. x/y are unused. */
 export interface ConnectorEl extends ElementBase { kind: 'connector'; fromId: string; toId: string; label?: string }
 /** One or more tick lists. Same shape as lifeos and canvas-kit's task sheet, edited with canvas-kit's ChecklistEditor. */
