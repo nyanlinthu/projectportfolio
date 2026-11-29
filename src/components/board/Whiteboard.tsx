@@ -254,16 +254,17 @@ export default function Whiteboard(): JSX.Element {
     return new Map(ids.map((id, i) => [id, Math.min(i, BRANCH_STEPS)]))
   }, [list, disp, focus.id])
 
-  // Free-form layer (text, stickies, pen, images, status boards). Each element belongs to a card and is shown
-  // whenever that card is on the board.
+  // Free-form layer (text, stickies, pen, images, status boards). Each element belongs to the board it was made on
+  // (a card opened as a board, or a page) and shows only there: a project's notes stay inside the project, they do
+  // not spill onto the portfolio board just because the project's card is visible there.
   const storageFull = useElementStore((s) => s.storageFull)
   const shownElements = useMemo(() => {
     // project plans (kit) live in their project's Plans sheet, never on the canvas
-    const placed = elements.filter((e) => e.kind !== 'connector' && !('kit' in e && e.kit) && (page ? e.scopeId === page.key : visible.has(e.scopeId)))
+    const placed = elements.filter((e) => e.kind !== 'connector' && !('kit' in e && e.kit) && e.scopeId === scopeId)
     const ids = new Set([...visible, ...placed.map((e) => e.id)])
     // an arrow shows when both of its ends are on the board
     return [...placed, ...elements.filter((e) => e.kind === 'connector' && ids.has(e.fromId) && ids.has(e.toId))]
-  }, [elements, visible, page])
+  }, [elements, visible, scopeId])
   const relations = useMemo(() => shownElements.filter((e): e is ConnectorEl => e.kind === 'connector'), [shownElements])
   const [shape, setShape] = useState<ShapeKind>('rect')
   // Arrow tool: first tap picks where it starts, second tap where it points.
@@ -748,7 +749,7 @@ export default function Whiteboard(): JSX.Element {
     // a row or a page is itself a place: open it rather than pointing at where it sits
     if (h.elementId && (h.rowId || isPage)) { select(null); setSelectedEl(null); openPageKey(h.rowId ? rowKey(h.elementId, h.rowId) : h.elementId); return }
     if (h.nodeId && viewMode !== 'tree') setViewMode('tree')
-    const onThisBoard = h.nodeId ? !page && (h.nodeId === ROOT_ID || visible.has(h.nodeId)) : h.scopeId === scopeId || (!page && visible.has(h.scopeId))
+    const onThisBoard = h.nodeId ? !page && (h.nodeId === ROOT_ID || visible.has(h.nodeId)) : h.scopeId === scopeId
     const moved = !onThisBoard
     if (moved) openNode(h.nodeId ? nodes[h.nodeId]?.parentId ?? ROOT_ID : hashOf(h.scopeId))
     window.setTimeout(() => {
