@@ -67,7 +67,8 @@ export function useCanvasDrag({ x, y, onMove, onTap, liftScale = 1.03, dragZ = 5
     const el = movedEl.current;
     movedEl.current = null;
     if (!el) return;
-    el.style.transform = "";
+    el.style.translate = "";
+    el.style.scale = "";
     el.style.transition = "";
     el.style.willChange = "";
     el.style.zIndex = baseZ == null ? "" : String(baseZ);
@@ -88,7 +89,9 @@ export function useCanvasDrag({ x, y, onMove, onTap, liftScale = 1.03, dragZ = 5
       c.vy += (-cfg.tension * (c.y - c.ty) - cfg.friction * c.vy) * d; c.y += c.vy * d;
       c.vs += (-cfg.tension * (c.s - c.ts) - cfg.friction * c.vs) * d; c.s += c.vs * d;
     }
-    el.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.s})`;
+    // the separate translate / scale properties, not `transform`: they apply in the board's frame, before any
+    // rotation the element has, so a rotated item still follows the pointer
+    el.style.translate = `${c.x}px ${c.y}px`; el.style.scale = `${c.s}`;
     window.dispatchEvent(new Event(CANVAS_DRAG_EVENT));
     const rest = Math.abs(c.x - c.tx) < 0.05 && Math.abs(c.y - c.ty) < 0.05 && Math.abs(c.s - c.ts) < 0.0005
       && Math.abs(c.vx) < 0.05 && Math.abs(c.vy) < 0.05 && Math.abs(c.vs) < 0.005;
@@ -100,7 +103,7 @@ export function useCanvasDrag({ x, y, onMove, onTap, liftScale = 1.03, dragZ = 5
     raf.current = 0;
     const el = movedEl.current;
     if (!el) return;
-    el.style.transform = `translate(${delta.current.dx}px, ${delta.current.dy}px) scale(${liftScale})`;
+    el.style.translate = `${delta.current.dx}px ${delta.current.dy}px`; el.style.scale = `${liftScale}`;
     window.dispatchEvent(new Event(CANVAS_DRAG_EVENT));
   }
 
@@ -158,7 +161,7 @@ export function useCanvasDrag({ x, y, onMove, onTap, liftScale = 1.03, dragZ = 5
         // while the lift scale relaxes to 1: the "floating" settle.
         const c = sp.current;
         c.x -= fx; c.y -= fy; c.tx = 0; c.ty = 0; c.ts = 1; c.settling = true; c.last = 0;
-        movedEl.current.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.s})`;
+        movedEl.current.style.translate = `${c.x}px ${c.y}px`; movedEl.current.style.scale = `${c.s}`;
         schedule();
       } else clearStyles();
     } else {

@@ -75,6 +75,12 @@ export const domOf = (id: string): HTMLElement | null => {
   return (card?.closest('[data-canvas-id]') as HTMLElement | null) ?? card ?? document.querySelector<HTMLElement>(`[data-rel-id="${CSS.escape(id)}"]`)
 }
 
+/** The live drag offset an element carries (its `translate` style), or null when it is not being moved. */
+const offsetOf = (el: HTMLElement | null | undefined): [number, number] | null => {
+  const m = el?.style.translate.match(/^(-?[\d.e]+)px(?:\s+(-?[\d.e]+)px)?/)
+  return m ? [+m[1], +(m[2] ?? 0)] : null
+}
+
 /** While one picked thing is carried, the rest of the group follows it on screen. */
 let carrying: string | null = null
 if (typeof window !== 'undefined') {
@@ -83,14 +89,14 @@ if (typeof window !== 'undefined') {
     if (ids.length < 2) return
     let lead: string | null = null, tx = 0, ty = 0
     for (const id of ids) {
-      const m = domOf(id)?.style.transform.match(/translate\(([-\d.e]+)px, ([-\d.e]+)px\)/)
-      if (m && (carrying === null || carrying === id)) { lead = id; tx = +m[1]; ty = +m[2]; break }
+      const m = offsetOf(domOf(id))
+      if (m && (carrying === null || carrying === id)) { lead = id; [tx, ty] = m; break }
     }
     carrying = lead
     for (const id of ids) {
       if (id === lead) continue
       const el = domOf(id)
-      if (el) el.style.transform = lead ? `translate(${tx}px, ${ty}px)` : ''
+      if (el) el.style.translate = lead ? `${tx}px ${ty}px` : ''
     }
   })
 }
@@ -98,7 +104,7 @@ if (typeof window !== 'undefined') {
 /** After the lead lands: clear the followers' live transforms (their stored positions take over). */
 export function endGroupDrag(): void {
   carrying = null
-  for (const id of usePicked.getState().ids) { const el = domOf(id); if (el) el.style.transform = '' }
+  for (const id of usePicked.getState().ids) { const el = domOf(id); if (el) el.style.translate = '' }
 }
 
 /**
@@ -112,8 +118,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener(CANVAS_DRAG_EVENT, () => {
     let lead: HTMLElement | null = null, tx = 0, ty = 0
     for (const p of document.querySelectorAll<HTMLElement>('.wb-pool[data-rel-id]')) {
-      const m = p.style.transform.match(/translate\(([-\d.e]+)px, ([-\d.e]+)px\)/)
-      if (m && (+m[1] || +m[2])) { lead = p; tx = +m[1]; ty = +m[2]; break }
+      const m = offsetOf(p)
+      if (m && (m[0] || m[1])) { lead = p; [tx, ty] = m; break }
     }
     if (!lead) return
     const id = lead.dataset.relId as string
@@ -122,11 +128,11 @@ if (typeof window !== 'undefined') {
       const st = useElementStore.getState(), pool = st.elements.find((e) => e.id === id)
       poolFollowers = pool?.kind === 'pool' ? st.elements.filter((e) => isOnPool(pool, e)).map((e) => e.id) : []
     }
-    for (const fid of poolFollowers) { const el = relEl(fid); if (el) el.style.transform = `translate(${tx}px, ${ty}px)` }
+    for (const fid of poolFollowers) { const el = relEl(fid); if (el) el.style.translate = `${tx}px ${ty}px` }
   })
 }
 /** The board landed: drop the followers' live transforms (their stored positions take over). */
 export function endPoolDrag(): void {
-  for (const fid of poolFollowers) { const el = relEl(fid); if (el) el.style.transform = '' }
+  for (const fid of poolFollowers) { const el = relEl(fid); if (el) el.style.translate = '' }
   poolLead = null; poolFollowers = []
 }
