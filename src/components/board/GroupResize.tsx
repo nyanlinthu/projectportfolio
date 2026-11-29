@@ -26,13 +26,22 @@ export default function GroupResize({ getView, tick }: { getView: () => BoardVie
   const ids = usePicked((s) => s.ids)
   const [box, setBox] = useState<Box | null>(null)
   useLayoutEffect(() => {
-    const v = getView()
-    if (!v || ids.length < 2) { setBox(null); return }
-    const rs = ids.map((id) => rectOf(id, v)).filter((r): r is Box => !!r)
-    if (rs.length < 2) { setBox(null); return }
-    const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y))
-    const next = { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y }
-    setBox((b) => (b && b.x === next.x && b.y === next.y && b.w === next.w && b.h === next.h ? b : next))
+    // re-measure every frame while a multi-selection exists, so the box follows a drag (items move in the DOM
+    // before the stores settle); setBox bails out when nothing changed, so idle frames don't re-render
+    let raf = 0
+    const measure = (): void => {
+      const v = getView()
+      const rs = v && ids.length >= 2 ? ids.map((id) => rectOf(id, v)).filter((r): r is Box => !!r) : []
+      if (rs.length < 2) setBox(null)
+      else {
+        const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y))
+        const next = { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y }
+        setBox((b) => (b && b.x === next.x && b.y === next.y && b.w === next.w && b.h === next.h ? b : next))
+      }
+      if (ids.length >= 2) raf = requestAnimationFrame(measure)
+    }
+    measure()
+    return () => cancelAnimationFrame(raf)
   }, [ids, tick, getView])
   if (!box) return null
 
