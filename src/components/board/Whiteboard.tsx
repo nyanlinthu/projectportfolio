@@ -26,6 +26,7 @@ import { PoolTools } from './Elements'
 import Elements from './Elements'
 import GroupResize from './GroupResize'
 import MarqueeLayer from './MarqueeLayer'
+import WorkspaceCards from './WorkspaceCards'
 import DragRectLayer, { ClientRect } from './DragRectLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
@@ -1128,6 +1129,7 @@ export default function Whiteboard(): JSX.Element {
         <MobileCanvas ref={canvasRef} className="wb-canvas" initialView={initialView} onCanvasTap={onCanvasTap}>
           <div className="wb-dots" />
           <div className="canvas-inner wb-inner">
+            {!page && viewMode === 'tree' && focus.id === ROOT_ID && disp[ROOT_ID] && <WorkspaceCards at={disp[ROOT_ID]} />}
             {laneMode && lanes && lanes.bands.map((b, i) => (
               <div key={b.name} className={`wb-lane is-${laneDir}${b.count ? '' : ' is-empty'}`} aria-hidden
                 style={{ left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top, '--lane': `var(--lane-${i % 6})` } as React.CSSProperties}>
