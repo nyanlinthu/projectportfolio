@@ -341,6 +341,11 @@ export function applyLaneEdit(nodes: Record<string, BoardNode>, focusId: string,
     if (!n) return { nodes, error: 'Give the lane a name.' }
     if (n === edit.from) return { nodes }
     if (taken(n, edit.from)) return { nodes, error: `There is already a lane called "${n}".` }
+    if (edit.from === UNSORTED) { // Unsorted is not a stored lane: naming it makes a real lane holding the cards that had none
+      setLanes([...lanes, n])
+      for (const c of kids.get(focusId) ?? []) if (!c.lane || !lanes.includes(c.lane)) next[c.id] = { ...c, lane: n, updatedAt: Date.now() }
+      return { nodes: next }
+    }
     setLanes(lanes.map((l) => (l === edit.from ? n : l)))
     for (const c of kids.get(focusId) ?? []) if (c.lane === edit.from) next[c.id] = { ...c, lane: n, updatedAt: Date.now() }
   } else if (edit.type === 'remove') {

@@ -30,21 +30,24 @@ export default function LaneBar({ names, counts, dir, onDir, onEdit, onDone }: L
         <button className={dir === 'cols' ? 'is-on' : ''} aria-pressed={dir === 'cols'} title="Vertical lanes (columns)" aria-label="Vertical lanes" onClick={() => onDir('cols')}><Columns3 size={18} /></button>
       </div>
       {names.map((n, i) => {
-        const editing = sel === n && n !== UNSORTED
+        const editing = sel === n
+        const unsorted = n === UNSORTED
         const at = real.indexOf(n)
         return editing ? (
           <div key={n} className="wb-lane-chip is-editing">
-            <button title={dir === 'rows' ? "Move up" : "Move left"} aria-label="Move lane earlier" disabled={at <= 0} onClick={() => run({ type: 'move', name: n, by: -1 })}>{dir === 'rows' ? <ChevronUp size={16} /> : <ChevronLeft size={16} />}</button>
-            <input value={draft} maxLength={LANE_MAX} aria-label="Lane name" autoFocus onChange={(e) => setDraft(e.target.value)}
+            {!unsorted && <button title={dir === 'rows' ? "Move up" : "Move left"} aria-label="Move lane earlier" disabled={at <= 0} onClick={() => run({ type: 'move', name: n, by: -1 })}>{dir === 'rows' ? <ChevronUp size={16} /> : <ChevronLeft size={16} />}</button>}
+            <input value={draft} maxLength={LANE_MAX} aria-label={unsorted ? 'Name the unsorted cards as a lane' : 'Lane name'} placeholder={unsorted ? 'Name this lane' : undefined} autoFocus onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { if (run({ type: 'rename', from: n, to: draft })) setSel(draft.trim().replace(/\s+/g, ' ') || n) } if (e.key === 'Escape') { setSel(null); setErr(undefined) } }}
-              onBlur={() => { if (draft.trim() && draft.trim() !== n) { if (run({ type: 'rename', from: n, to: draft })) setSel(null) } }} />
+              onBlur={() => { if (draft.trim() && draft.trim() !== n) { if (run({ type: 'rename', from: n, to: draft })) setSel(null) } else if (unsorted) setSel(null) }} />
+            {!unsorted && <>
             <button title={dir === 'rows' ? "Move down" : "Move right"} aria-label="Move lane later" disabled={at < 0 || at >= real.length - 1} onClick={() => run({ type: 'move', name: n, by: 1 })}>{dir === 'rows' ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>
             <button className="is-danger" title={counts[n] ? `Remove lane (its ${counts[n]} cards go to Unsorted)` : 'Remove lane'} aria-label="Remove lane"
               onMouseDown={(e) => e.preventDefault()} onClick={() => { if (run({ type: 'remove', name: n })) setSel(null) }}><X size={16} /></button>
+            </>}
           </div>
         ) : (
           <button key={n} className={`wb-lane-chip ${n === UNSORTED ? 'is-unsorted' : ''}`} style={{ '--lane': `var(--lane-${i % 6})` } as React.CSSProperties}
-            title={n === UNSORTED ? 'Cards with no lane' : 'Tap to rename, reorder or remove'} onClick={() => { if (n !== UNSORTED) { setSel(n); setDraft(n); setErr(undefined) } }}>
+            title={n === UNSORTED ? 'Cards with no lane: tap to name them as a lane' : 'Tap to rename, reorder or remove'} onClick={() => { setSel(n); setDraft(n === UNSORTED ? '' : n); setErr(undefined) }}>
             <i />{n}<b>{counts[n] ?? 0}</b>
           </button>
         )
