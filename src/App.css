@@ -190,13 +190,19 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-rotate { position: absolute; left: 50%; top: -34px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--panel); border: 2px solid var(--gold); cursor: grab; touch-action: none; z-index: 2; }
 .wb-rotate::before { content: ''; position: absolute; left: 50%; top: 12px; width: 1px; height: 20px; background: var(--gold); }
 .wb-rotate::after { content: ''; position: absolute; inset: -10px; }
-.wb-ws-card { position: absolute; width: 230px; padding: 12px 14px 14px; text-align: left; background: var(--panel); border: 1px dashed var(--gold2, #8A7426); border-radius: 4px; color: var(--cream); cursor: pointer; box-shadow: 0 8px 22px rgba(8,16,36,.35); transition: border-color .15s, transform .15s; }
+.wb-ws-card { position: absolute; width: 250px; padding: 12px 14px 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; user-select: none; background: var(--panel); border: 1px dashed var(--gold2, #8A7426); border-radius: 4px; color: var(--cream); cursor: pointer; box-shadow: 0 8px 22px rgba(8,16,36,.35); transition: border-color .15s, transform .15s; }
 .wb-ws-card:hover { border-color: var(--gold); transform: translateY(-2px); }
 .wb-ws-card b { display: block; margin: 4px 0 6px; font: 500 20px/1.2 var(--serif); }
 .wb-ws-card small { font: 12px var(--sans); color: var(--gray); }
 .wb-ws-kicker { display: flex; align-items: center; gap: 6px; font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--gray); }
 .wb-ws-kicker i { width: 7px; height: 7px; border-radius: 50%; background: #7FB3D5; }
-.wb-ws-divider { position: absolute; width: 0; height: 180px; border-left: 1px dashed var(--rule); pointer-events: none; }
+.wb-ws-kicker em { margin-left: auto; font-style: normal; letter-spacing: .06em; }
+.wb-ws-what { margin-top: 6px; font: 500 13px/1.35 var(--sans); color: var(--cream); }
+.wb-ws-prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.wb-ws-prog > span { flex: 1; height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.wb-ws-prog > span i { display: block; height: 100%; background: var(--green); }
+.wb-ws-prog em { font: 11px var(--mono); font-style: normal; color: var(--green); }
+.wb-ws-when { margin-top: 4px; font-size: 11px !important; }
 .wb-marquee-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; }
 .wb-marquee { position: absolute; border: 1px dashed var(--gold); background: rgba(201,166,75,.08); pointer-events: none; }
 .wb-resize::after { content: ''; position: absolute; inset: -10px; } /* a bigger touch target than it looks */

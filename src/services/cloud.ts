@@ -761,3 +761,39 @@ export async function renameWorkspace(name: string): Promise<void> {
     useSession.setState((s) => ({ workspaces: s.workspaces.map((w) => (w.id === wid ? { ...w, name } : w)) }))
   } catch (e) { explain(e) }
 }
+
+// ---- a glance at another workspace (for its card on the board) ------------------------------------------------
+/** What a workspace card shows without opening the workspace. */
+export interface WorkspaceGlance {
+  /** the cards you were given (limited access), else the workspace's projects */
+  shared: string[]; projects: number
+  tasksDone: number; tasksTotal: number
+  /** most recent change to any card you can see */
+  updatedAt: number
+  owner?: string; members?: number
+}
+const glances = new Map<string, { at: number; g: WorkspaceGlance }>()
+/** One read of the cards you may see there (the same limits the live sync uses), cached for a few minutes. */
+export async function workspaceGlance(ws: WorkspaceRef): Promise<WorkspaceGlance | null> {
+  const hit = glances.get(ws.id)
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.g
+  try {
+    const d = fdb(), col = collection(d, 'workspaces', ws.id, 'nodes')
+    const snap = await getDocs(ws.scopes.length ? query(col, where('anc', 'array-contains-any', ws.scopes)) : col)
+    const nodes = snap.docs.map((x) => x.data() as BoardNode)
+    const tasks = nodes.filter((n) => n.kind === 'task')
+    const g: WorkspaceGlance = {
+      shared: ws.scopes.map((id) => nodes.find((n) => n.id === id)?.title ?? '').filter(Boolean),
+      projects: nodes.filter((n) => n.kind === 'project').length,
+      tasksDone: tasks.filter((t) => t.status === 'done').length, tasksTotal: tasks.length,
+      updatedAt: Math.max(0, ...nodes.map((n) => n.updatedAt ?? 0)),
+    }
+    try { // who runs it, and how many people are in it (fine to skip if the rules say no)
+      const ms = await getDocs(collection(d, 'workspaces', ws.id, 'members'))
+      g.members = ms.size
+      g.owner = (ms.docs.find((m) => m.data().role === 'owner')?.data().name as string | undefined) ?? undefined
+    } catch { /* not allowed to list members: the card just leaves it out */ }
+    glances.set(ws.id, { at: Date.now(), g })
+    return g
+  } catch (e) { console.warn('Could not read workspace summary', e); return null }
+}
