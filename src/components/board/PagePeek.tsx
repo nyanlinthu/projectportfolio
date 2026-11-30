@@ -1,6 +1,7 @@
 import { useEscape } from '@/hooks/useEscape'
 import { useMemo, useRef, useState } from 'react'
-import { PERSON, useMention } from './Mention'
+import { PERSON, useMention, WebChip } from './Mention'
+import { webLinks } from '@/lib/weblinks'
 import { AutosizeTextarea } from 'canvas-kit'
 import { display, FormulaError } from '@/lib/formula'
 import { buildIndex, SearchHit } from '@/lib/search'
@@ -54,6 +55,7 @@ function PagePeek({ overlay, onBoard, kicker, title, onTitle, properties, body, 
   const members = useSession((s) => s.members)
   const anc = useMemo(() => pageAnc(selfKey, nodes, elements), [selfKey, nodes, elements])
   const at = useMention({ text: body, links, onChange, selfKey, notifyAt: { key: selfKey, title, anc } })
+  const web = useMemo(() => webLinks(body), [body])
 
   // who points at this page
   const backlinks = useMemo(() => {
@@ -94,6 +96,13 @@ function PagePeek({ overlay, onBoard, kicker, title, onTitle, properties, body, 
             onKeyDown={(e) => { at.onKeyDown(e) }} />
           {at.list}
         </div>
+
+        {web.length > 0 && (
+          <div className="wb-peek-links">
+            <div className="wb-kicker"><span>Web links</span></div>
+            {web.map((w) => <WebChip key={w.url} url={w.url!} label={w.label} />)}
+          </div>
+        )}
 
         {(links.length > 0 || backlinks.length > 0) && (
           <div className="wb-peek-links">

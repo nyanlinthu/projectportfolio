@@ -4,6 +4,7 @@ import { PageLink } from '@/types'
 import { sendMention } from '@/services/inbox'
 import { useSession } from '@/store/useSession'
 import { useLinks } from './LinkContext'
+import { splitWeb, WebKind, webKind } from '@/lib/weblinks'
 
 /** Link key prefix for a person mention (the rest is their uid). Never a search key, so never a page link. */
 export const PERSON = 'person:'
@@ -104,6 +105,11 @@ export function useMention({ text, links, onChange, selfKey, extra, onPicked, no
 
 /** Text with its @links drawn as gold, tappable names (tap = go there). Everything else stays plain text. */
 export function LinkedText({ text, links }: { text: string; links?: PageLink[] }): JSX.Element {
+  // web addresses first (they become chips), then @mentions inside the plain text between them
+  return <>{splitWeb(text).map((p, i) => (p.url ? <WebChip key={i} url={p.url} label={p.label} /> : <Mentions key={i} text={p.text} links={links} />))}</>
+}
+
+function Mentions({ text, links }: { text: string; links?: PageLink[] }): JSX.Element {
   const { byKey, goTo } = useLinks()
   if (!links?.length) return <>{text}</>
   const titles = [...links].sort((a, b) => b.title.length - a.title.length)
@@ -123,6 +129,33 @@ export function LinkedText({ text, links }: { text: string; links?: PageLink[] }
         )
       })}
     </>
+  )
+}
+
+/** The little product mark in front of a web chip: Google Docs blue, Sheets green, Slides yellow… */
+function WebIcon({ kind }: { kind: WebKind }): JSX.Element {
+  const box = (fill: string, inner: JSX.Element): JSX.Element => <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden><rect x="1" y="1" width="14" height="14" rx="3" fill={fill} />{inner}</svg>
+  if (kind === 'doc') return box('#4285F4', <><rect x="4" y="5" width="8" height="1.6" rx=".8" fill="#fff" /><rect x="4" y="8.5" width="5.5" height="1.6" rx=".8" fill="#fff" /></>)
+  if (kind === 'sheet') return box('#0F9D58', <><rect x="4" y="4" width="8" height="8" rx="1" fill="none" stroke="#fff" strokeWidth="1.4" /><path d="M4 7.5h8M7.5 7.5V12" stroke="#fff" strokeWidth="1.4" /></>)
+  if (kind === 'slides') return box('#F4B400', <rect x="3.8" y="5" width="8.4" height="6" rx="1" fill="none" stroke="#fff" strokeWidth="1.5" />)
+  if (kind === 'form') return box('#7248B9', <><circle cx="5" cy="6" r="1" fill="#fff" /><rect x="7" y="5.3" width="5" height="1.4" rx=".7" fill="#fff" /><circle cx="5" cy="10" r="1" fill="#fff" /><rect x="7" y="9.3" width="5" height="1.4" rx=".7" fill="#fff" /></>)
+  if (kind === 'drive') return <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden><path d="M5.5 2h5l4.5 8h-5z" fill="#FBBC04" /><path d="M5.5 2 1 10l2.5 4 4.5-8z" fill="#0F9D58" /><path d="M3.5 14h9l2.5-4H6z" fill="#4285F4" /></svg>
+  if (kind === 'claude') return box('#D97757', <path d="M8 3.5v9M3.5 8h9M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />)
+  if (kind === 'youtube') return box('#FF0000', <path d="M6.5 5.2v5.6L11 8z" fill="#fff" />)
+  return <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M1.8 8h12.4M8 1.7c2 2 2 10.6 0 12.6M8 1.7c-2 2-2 10.6 0 12.6" fill="none" stroke="currentColor" strokeWidth="1.1" /></svg>
+}
+
+/**
+ * A web address as a chip (like Google Docs' smart chips): product mark + a name. Opens in a new tab; never
+ * starts a drag or a tap on whatever it sits in. `[name](https://…)` names it, otherwise it says what it is.
+ */
+export function WebChip({ url, label }: { url: string; label?: string }): JSX.Element {
+  const k = webKind(url)
+  return (
+    <a className={`wb-webchip is-${k.kind}`} href={url} target="_blank" rel="noopener noreferrer" title={url}
+      onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+      <WebIcon kind={k.kind} /><span>{label ?? k.name}</span>
+    </a>
   )
 }
 
