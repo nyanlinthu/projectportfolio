@@ -173,15 +173,16 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
   const transposed = by === 'project' && axis.id === 'status'
   const scroll = useTimelineScroll(0, onSnapIn)
   const win = useWindowSize()
+  const sized = usePanelSize(`board-${by}-${axis.id}`, scroll.panel, scroll.scroller)
   // By project (status): projects are the columns and To do / Doing / Done are the groups, Notion style
   if (transposed) {
     const projects = lanes
     // the panel is as big as the window (2, 3, 4… columns, whatever fits); the rest scrolls or pans inside it
     const fit = Math.max(1, Math.min(projects.length, Math.floor((win.w - 72) / (COL_W + 8))))
     return (
-      <div ref={scroll.panel} data-snap="corner" className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: fit * (COL_W + 8) + 24 }} onPointerDown={stop}>
+      <div ref={scroll.panel} data-snap="corner" className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: sized.size?.w ?? fit * (COL_W + 8) + 24 }} onPointerDown={stop}>
         <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>tasks by project</span></div>
-        <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
+        <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: sized.size?.h ?? viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
         <div className="wb-vboard-cols is-sticky">
           {projects.map((p) => <div key={p.id} style={{ width: COL_W }} title={p.title}><b className="wb-vproj">{p.title}</b><em>{p.tasks.length}</em></div>)}
         </div>
@@ -216,16 +217,17 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
         })}
         </div>
         {canEdit && <AddBar focus={focus} nodes={nodes} board={board} />}
+        {sized.grip}
       </div>
     )
   }
 
   return (
-    <div ref={scroll.panel} className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: Math.max(1, Math.min(columns.length, Math.floor((win.w - 72) / (COL_W + 8)))) * (COL_W + 8) + 24 }} onPointerDown={stop}>
+    <div ref={scroll.panel} className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: sized.size?.w ?? Math.max(1, Math.min(columns.length, Math.floor((win.w - 72) / (COL_W + 8)))) * (COL_W + 8) + 24 }} onPointerDown={stop}>
       <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>{axis.id === 'priority' ? 'priority' : 'tasks'} by {by}</span>
         {axis.id === 'priority' && by === 'project' && <button className={`wb-vtime-wrap ${prioMs ? 'is-on' : ''}`} onClick={() => { setPrioMs(!prioMs); writeNum('fb.board.prioWhole', prioMs ? 1 : null) }}
           title="Split each project's tasks by milestone, or keep the whole project together">{prioMs ? 'By milestone' : 'Whole project'}</button>}</div>
-      <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
+      <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: sized.size?.h ?? viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
       <div className="wb-vboard-cols is-sticky">
         {columns.map((c) => <div key={c.id} style={{ width: COL_W, color: c.color }} title={c.hint}><i style={{ background: c.color }} />{c.name}<em>{lanes.reduce((n, l) => n + count(l.tasks, c), 0)}</em></div>)}
       </div>
@@ -266,6 +268,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
       })}
       </div>
       {canEdit && <AddBar focus={focus} nodes={nodes} board={board} />}
+        {sized.grip}
     </div>
   )
 }
@@ -462,11 +465,8 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const [nameW, setNameW] = useState<number | null>(() => readNum('fb.tl.nameW'))
   const [wrap, setWrap] = useState(() => readNum('fb.tl.wrap') === 1)
   const toggleWrap = (): void => { setWrap(!wrap); writeNum('fb.tl.wrap', wrap ? null : 1) }
-  const [size, setSize] = useState<{ w: number; h: number } | null>(() => { const w = readNum('fb.tl.w'), h = readNum('fb.tl.h'); return w && h ? { w, h } : null })
   const NAME_W = nameW ?? (phone ? 124 : 230)
   const win = useWindowSize()
-  const panelW = size?.w ?? Math.min(NAME_W + W + 26, Math.max(340, win.w - 72))
-  const gridH = size ? Math.max(200, size.h) : viewH(win.h)
   // drag helper in board units (the board may be zoomed): calls back with how far the pointer has moved
   const dragBy = (e: React.PointerEvent, cb: (dx: number, dy: number) => void, done: () => void): void => {
     e.stopPropagation(); e.preventDefault()
@@ -481,12 +481,11 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
     const w0 = NAME_W; let w = w0
     dragBy(e, (dx) => { w = Math.round(Math.min(700, Math.max(90, w0 + dx))); setNameW(w) }, () => writeNum('fb.tl.nameW', w))
   }
-  const resizePanel = (e: React.PointerEvent): void => {
-    const sc = scroll.scroller.current
-    const w0 = panelW, h0 = sc?.clientHeight ?? gridH; let w = w0, h = h0
-    dragBy(e, (dx, dy) => { w = Math.round(Math.max(340, w0 + dx)); h = Math.round(Math.max(200, h0 + dy)); setSize({ w, h }) }, () => { writeNum('fb.tl.w', w); writeNum('fb.tl.h', h) })
-  }
+
   const scroll = useTimelineScroll((today - first) * dayW, onSnapIn)
+  const sized = usePanelSize('tl', scroll.panel, scroll.scroller)
+  const panelW = sized.size?.w ?? Math.min(NAME_W + W + 26, Math.max(340, win.w - 72))
+  const gridH = sized.size ? Math.max(200, sized.size.h) : viewH(win.h)
   // a label at the start of each month
   const months: { x: number; label: string }[] = []
   for (let d = first; d <= last; d++) {
@@ -606,7 +605,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
         </div>
       )}
       {canEdit && <AddBar focus={focus} nodes={nodes} board={board} withDates />}
-      <i className="wb-vtime-sizegrip" onPointerDown={resizePanel} onDoubleClick={() => { setSize(null); writeNum('fb.tl.w', null); writeNum('fb.tl.h', null) }} title="Drag to resize the timeline (double-click resets)" />
+      {sized.grip}
     </div>
   )
 }
@@ -616,4 +615,25 @@ function writeNum(k: string, v: number | null): void { try { if (v) localStorage
 /** Folds its content open/closed smoothly (height animates via grid rows 0fr ↔ 1fr; content stays mounted). */
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }): JSX.Element {
   return <div className={`wb-fold ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-fold-in">{children}</div></div>
+}
+
+/**
+ * A view panel the user can resize from its bottom-right corner (remembered per view kind on this device; double-click
+ * resets). Used by the boards and the timeline, so resizing behaves the same everywhere.
+ */
+function usePanelSize(key: string, panel: React.RefObject<HTMLDivElement>, scroller: React.RefObject<HTMLDivElement>): { size: { w: number; h: number } | null; grip: JSX.Element } {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(() => { const w = readNum(`fb.${key}.w`), h = readNum(`fb.${key}.h`); return w && h ? { w, h } : null })
+  const down = (e: React.PointerEvent): void => {
+    e.stopPropagation(); e.preventDefault()
+    const host = panel.current, sc = scroller.current
+    if (!host) return
+    const zoom = host.getBoundingClientRect().width / (host.offsetWidth || 1) || 1
+    const w0 = host.offsetWidth, h0 = sc?.clientHeight ?? 400, x0 = e.clientX, y0 = e.clientY
+    let w = w0, h = h0
+    const mv = (m: PointerEvent): void => { w = Math.round(Math.max(340, w0 + (m.clientX - x0) / zoom)); h = Math.round(Math.max(200, h0 + (m.clientY - y0) / zoom)); setSize({ w, h }) }
+    const up = (): void => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); writeNum(`fb.${key}.w`, w); writeNum(`fb.${key}.h`, h) }
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+  }
+  const reset = (): void => { setSize(null); writeNum(`fb.${key}.w`, null); writeNum(`fb.${key}.h`, null) }
+  return { size, grip: <i className="wb-vtime-sizegrip" onPointerDown={down} onDoubleClick={reset} title="Drag to resize (double-click resets)" /> }
 }
