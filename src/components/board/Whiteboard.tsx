@@ -657,11 +657,7 @@ export default function Whiteboard(): JSX.Element {
   }, [updateNode])
   const onCloseSheet = useCallback(() => select(null), [select])
   const [dockOpen, setDockOpen] = useState(true)
-  const dockMounted = useRef(false)
-  // showing or hiding the details panel re-centres the board in the space left beside it
-  useEffect(() => { if (!dockMounted.current) { dockMounted.current = true; return } if (viewMode === 'tree' || page) fitView()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dockOpen])
+  // showing or hiding the details panel leaves the camera where it is: the person keeps their place on the board
   // Unfolding or folding is only the flag: where the branch shows and the room it makes are worked out when the
   // board is drawn (displayLayout), so nothing moves in storage and folding always lands on the exact layout.
   // Cards a fold just hid stay drawn for a moment, shrinking back into the card they hang from.
