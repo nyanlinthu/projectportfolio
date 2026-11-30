@@ -116,7 +116,7 @@ function PlanDoc({ doc, projectId, canEdit, onOpenRow, onTitle, onBody, onGroups
         {t?.hint && <p className="wb-plans-hint">{t.hint}</p>}
         {doc.kit === 'risks' && <RiskMatrix table={doc} />}
         {doc.kit === 'requirements' && <TraceCoverage table={doc} projectId={projectId} />}
-        {doc.kit === 'orgchart' && <OrgChart table={doc} />}
+        {doc.kit === 'orgchart' && <OrgChart table={doc} editable={canEdit} />}
         {doc.kit === 'raci' && <RaciCheckPanel table={doc} projectId={projectId} />}
         <TableCard el={doc} selected onSelect={() => undefined} onOpenRow={onOpenRow} />
       </div>

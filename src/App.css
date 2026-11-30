@@ -641,7 +641,7 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-kicker:has(.wb-plans-chip) { justify-content: flex-start; }
 .wb-plans-backdrop { position: fixed; inset: 0; overscroll-behavior: contain; touch-action: pan-y; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: rgba(6,12,28,.55); backdrop-filter: blur(2px); }
-.wb-plans { width: min(920px, 100%); max-height: min(86vh, 900px); max-height: min(86dvh, 900px); min-height: 0; display: flex; flex-direction: column; background: var(--panel);
+.wb-plans { width: min(1400px, 100%); height: min(92vh, 1200px); height: min(92dvh, 1200px); max-height: none; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
   border: 1px solid rgba(255,255,255,.08); border-radius: 14px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.7); overflow: hidden; }
 .wb-plans-head { display: flex; align-items: center; gap: 6px; padding: 12px 8px 10px 16px; border-bottom: 1px solid var(--rule); }
 .wb-plans-titles { flex: 1; min-width: 0; }
@@ -1119,3 +1119,26 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-rail-all { align-self: flex-start; margin: 4px 4px 0; padding: 4px; background: none; border: 0; color: var(--gold); font: 600 12px var(--sans); cursor: pointer; }
 .wb-rail-tab { position: absolute; left: 12px; top: 62px; z-index: 43; min-height: 34px; padding: 0 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; color: var(--gold); font: 600 12px var(--sans); cursor: pointer; box-shadow: 0 6px 18px rgba(8,16,36,.45); }
 @media (max-width: 640px) { .wb-rail { width: min(240px, calc(100% - 24px)); max-height: 50vh; } }
+
+/* building the org chart in place (OrgChart.tsx): + under a box, ✕ on hover, tap a name to rename */
+.wb-org-box { position: relative; }
+.wb-org-box b[role="button"] { cursor: text; }
+.wb-org-name { width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--gold); border-radius: 3px; color: var(--cream); font: 700 12px var(--sans); text-align: center; padding: 2px 4px; }
+.wb-org-add { position: absolute; left: 50%; bottom: -11px; translate: -50% 0; z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--gold); color: #16294E; font: 700 15px/1 var(--sans); cursor: pointer; box-shadow: 0 2px 6px rgba(4,8,20,.5); }
+.wb-org-x { position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--gray); font-size: 11px; cursor: pointer; opacity: 0; }
+.wb-org-box:hover .wb-org-x, .wb-org-box:focus-within .wb-org-x { opacity: 1; }
+.wb-org-x:hover { color: #E06B5E; }
+@media (hover: none) { .wb-org-x { opacity: .6; } }
+.wb-org-tree li:has(> ul) > .wb-org-box { margin-bottom: 22px; }
+.wb-org-tree ul > li { padding-top: 22px; }
+.wb-org-tree ul > li::after { height: 22px; }
+.wb-org-tree li > ul::before { top: -22px; height: 22px; }
+.wb-org-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 6px 0 10px; }
+.wb-org-start { min-height: 36px; padding: 0 14px; background: none; border: 1px dashed var(--gold); border-radius: 4px; color: var(--gold); font: 600 13px var(--sans); cursor: pointer; }
+@media (max-width: 600px) {
+  .wb-org-tree ul > li { padding-top: 4px; }
+  .wb-org-tree li:has(> ul) > .wb-org-box { margin-bottom: 0; }
+  .wb-org-box { padding-right: 52px; }
+  .wb-org-add { left: auto; right: 26px; bottom: auto; top: 50%; translate: 0 -50%; }
+  .wb-org-x { top: 50%; translate: 0 -50%; opacity: .6; }
+}
