@@ -30,8 +30,8 @@ import WorkspaceCards from './WorkspaceCards'
 import DragRectLayer, { ClientRect } from './DragRectLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
-import PlansSheet from './PlansSheet'
-import { addStarterKit, isStarted, plansOf, templateTable } from '@/lib/pmkit'
+import PlansSheet, { PlanDoc } from './PlansSheet'
+import { addStarterKit, isStarted, plansOf, templateOf, templateTable } from '@/lib/pmkit'
 import NodeSheet from './NodeSheet'
 import PlanRail from './PlanRail'
 import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/store/usePicked'
@@ -341,7 +341,7 @@ export default function Whiteboard(): JSX.Element {
     const shown = useBoardStore.getState().nodes
     // cards when a card is open; the page's own elements when a page is open
     const boxes = page
-      ? [...(page.kind === 'page' ? [{ x: PAGE_DOC.x, y: PAGE_DOC.y, w: PAGE_DOC.w, h: 260 }] : []),
+      ? [...(page.kind === 'page' ? [{ x: PAGE_DOC.x, y: PAGE_DOC.y, w: PAGE_DOC.w, h: 260 }] : page.kind === 'plan' ? [{ x: 0, y: 0, w: 1100, h: 600 }] : []),
         ...useElementStore.getState().elements.filter((e) => e.scopeId === page.key && e.kind !== 'connector' && e.kind !== 'stroke').map((e) => ({ x: e.x, y: e.y, w: e.kind === 'pool' ? e.w : e.kind === 'diagram' ? e.dw ?? 520 : e.kind === 'table' || e.kind === 'kanban' ? 640 : 220, h: e.kind === 'pool' ? e.h : e.kind === 'diagram' ? e.dh ?? 380 : 180 }))]
       : (() => { const lay = laneModeRef.current ? laneLayout(shown[focus.id] ?? focus, deriveBoard(shown).kids, wrapRef.current, (shown[focus.id] ?? focus).laneDir === 'cols' ? 'cols' : 'rows').pos : displayLayout(shown[focus.id] ?? focus, deriveBoard(shown).kids, wrapRef.current); return [...visible].map((id) => shown[id]).filter(Boolean).map((n) => ({ ...(lay[n.id] ?? { x: n.x, y: n.y }), w: CARD_W, h: CARD_H })) })()
     if (!boxes.length) return
@@ -1153,6 +1153,14 @@ export default function Whiteboard(): JSX.Element {
             ))}
             {treeView && <ConnectionLines connections={connections} positions={positions} />}
             <RelationLines relations={relations} tick={shownElements} selectedId={selectedEl} onSelect={onSelectRelation} />
+            {page?.kind === 'plan' && (
+              <section className="wb-plandoc freeform-el" aria-label={pageTitle(page)}>
+                <div className="wb-kicker"><span>Plan · {templateOf(page.plan.kit)?.area ?? ''}</span></div>
+                <h1>{pageTitle(page)}</h1>
+                <PlanDoc doc={page.plan} projectId={parentScope(page.key, elements) ?? ''} canEdit={editable} onOpenRow={onOpenRow}
+                  onTitle={() => undefined} onBody={() => undefined} onGroups={(groups) => useElementStore.getState().update(page.plan.id, { groups })} />
+              </section>
+            )}
             {page?.kind === 'page' && <StandalonePage onBoard page={page.page} nodes={nodes} elements={elements} onGoTo={goTo} onClose={goUp} />}
             {editable && treeView && <GroupResize tick={shownElements} getView={() => { const c = canvasRef.current, el = stageRef.current; if (!c || !el) return null; const r = el.getBoundingClientRect(); return { zoom: c.zoom, pan: c.pan, left: r.left, top: r.top } }} />}
             <Elements elements={shownElements} selectedId={connectFrom ?? selectedEl} onSelect={onSelectElement} onOpenRow={onOpenRow} onOpenPage={onOpenPage} />
@@ -1232,7 +1240,7 @@ export default function Whiteboard(): JSX.Element {
         )}
         {!accountOpen && !inboxOpen && !adminOpen && plansFor && nodes[plansFor.id] && (
           <PlansSheet key={`${plansFor.id}:${plansFor.open ?? ''}`} project={nodes[plansFor.id]} canEdit={editable} openId={plansFor.open}
-            onOpenRow={(t, r) => { setPlansFor(null); onOpenRow(t, r) }} onClose={() => setPlansFor(null)} />
+            onOpenRow={(t, r) => { setPlansFor(null); onOpenRow(t, r) }} onExpand={(id) => { setPlansFor(null); openPageKey(id) }} onClose={() => setPlansFor(null)} />
         )}
       </div>
     </div>

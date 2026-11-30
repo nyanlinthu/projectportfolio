@@ -104,5 +104,6 @@ export function searchIndex(index: SearchIndex, query: string, limit = 30): Sear
 export function pageTitle(pg: ResolvedPage): string {
   if (pg.kind === 'page') return pg.page.title || 'Untitled'
   if (pg.kind === 'card') return pg.card.text || 'Untitled card'
+  if (pg.kind === 'plan') return ('title' in pg.plan && pg.plan.title) || 'Plan'
   return rowTitle(pg.rowIndex, computeTable(pg.table))
 }

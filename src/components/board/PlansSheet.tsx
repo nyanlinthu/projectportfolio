@@ -18,6 +18,8 @@ interface PlansSheetProps {
   /** start on this plan (e.g. arriving from search) */
   openId?: string
   onOpenRow: (tableId: string, rowId: string) => void
+  /** open a plan as its own whiteboard (the plan pinned at the top, room around it) */
+  onExpand: (planId: string) => void
   onClose: () => void
 }
 
@@ -25,7 +27,7 @@ interface PlansSheetProps {
  * A project's plans (lib/pmkit.ts), over the board: the list with what has been started, one plan open at a time,
  * and the other knowledge areas to add. The board stays where it was underneath.
  */
-export default function PlansSheet({ project, canEdit, openId, onOpenRow, onClose }: PlansSheetProps): JSX.Element {
+export default function PlansSheet({ project, canEdit, openId, onOpenRow, onExpand, onClose }: PlansSheetProps): JSX.Element {
   const elements = useElementStore((s) => s.elements)
   const update = useElementStore((s) => s.update)
   const remove = useElementStore((s) => s.remove)
@@ -48,6 +50,7 @@ export default function PlansSheet({ project, canEdit, openId, onOpenRow, onClos
             <span className="wb-kicker"><span>{doc ? `${templateOf(doc.kit)?.area ?? ''} · ${project.title}` : `Project plans · ${started}/${plans.length} started`}</span></span>
             <h2>{doc ? ('title' in doc && doc.title) || templateOf(doc.kit)?.title : project.title}</h2>
           </div>
+          {doc && <button className="wb-plans-expand" onClick={() => onExpand(doc.id)} title="Open this plan as its own whiteboard: add diagrams, notes and sketches around it">⤢ Expand</button>}
           <button className="wb-x" onClick={onClose} aria-label="Close plans">✕</button>
         </header>
 
@@ -99,7 +102,7 @@ export default function PlansSheet({ project, canEdit, openId, onOpenRow, onClos
   )
 }
 
-function PlanDoc({ doc, projectId, canEdit, onOpenRow, onTitle, onBody, onGroups }: { doc: Plan; projectId: string; canEdit: boolean; onOpenRow: PlansSheetProps['onOpenRow']; onTitle: (t: string) => void; onBody: (b: string) => void; onGroups: (g: Extract<Plan, { kind: 'checklist' }>['groups']) => void }): JSX.Element {
+export function PlanDoc({ doc, projectId, canEdit, onOpenRow, onTitle, onBody, onGroups }: { doc: Plan; projectId: string; canEdit: boolean; onOpenRow: PlansSheetProps['onOpenRow']; onTitle: (t: string) => void; onBody: (b: string) => void; onGroups: (g: Extract<Plan, { kind: 'checklist' }>['groups']) => void }): JSX.Element {
   const t = templateOf(doc.kit)
   if (doc.kind === 'checklist') {
     const items = doc.groups.flatMap((g) => g.items)

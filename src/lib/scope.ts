@@ -1,4 +1,4 @@
-import { BoardElement, BoardNode, KanbanCard, KanbanEl, PageEl, TableEl, TableRow } from '@/types'
+import { BoardElement, BoardNode, ChecklistEl, KanbanCard, KanbanEl, PageEl, TableEl, TableRow } from '@/types'
 
 // A "scope" is whatever a board is opened into. It is either a work item (a card: portfolio, project,
 // milestone, task) or a page (a standalone page element, or a table row). Every free-form element records the
@@ -6,6 +6,8 @@ import { BoardElement, BoardNode, KanbanCard, KanbanEl, PageEl, TableEl, TableRo
 //
 // Page keys:  "<pageElementId>"  for a standalone page,  "<tableId>:<rowId>"  for a table row,
 //             "<kanbanId>:<cardId>"  for a kanban card.
+//             "<planElementId>"  for a project plan that is a table or a checklist (opened with ⤢ Expand: the plan
+//             sits at the top of its own board). Page plans are ordinary pages.
 // Pages can hold tables whose rows are pages, so scopes nest to any depth.
 
 export const rowKey = (tableId: string, rowId: string): string => `${tableId}:${rowId}`
@@ -14,6 +16,7 @@ export type ResolvedPage =
   | { kind: 'row'; key: string; table: TableEl; row: TableRow; rowIndex: number }
   | { kind: 'page'; key: string; page: PageEl }
   | { kind: 'card'; key: string; board: KanbanEl; card: KanbanCard }
+  | { kind: 'plan'; key: string; plan: TableEl | ChecklistEl }
 
 /** The page a key refers to, or null if it no longer exists. */
 export function resolvePage(key: string, elements: BoardElement[]): ResolvedPage | null {
@@ -21,6 +24,7 @@ export function resolvePage(key: string, elements: BoardElement[]): ResolvedPage
   const el = elements.find((e) => e.id === elId)
   if (!el) return null
   if (el.kind === 'page' && !rowId) return { kind: 'page', key, page: el }
+  if ((el.kind === 'table' || el.kind === 'checklist') && el.kit && !rowId) return { kind: 'plan', key, plan: el }
   if (el.kind === 'table' && rowId) {
     const rowIndex = el.rows.findIndex((r) => r.id === rowId)
     return rowIndex < 0 ? null : { kind: 'row', key, table: el, row: el.rows[rowIndex], rowIndex }
@@ -62,7 +66,8 @@ export function withLiveScopes(liveNodes: Set<string>, elements: BoardElement[])
     const scopes = new Set(liveNodes)
     for (const e of keep) {
       if (e.kind === 'page') scopes.add(e.id)
-      else if (e.kind === 'table') for (const r of e.rows) scopes.add(rowKey(e.id, r.id))
+      else if (e.kind === 'table') { for (const r of e.rows) scopes.add(rowKey(e.id, r.id)); if (e.kit) scopes.add(e.id) }
+      else if (e.kind === 'checklist' && e.kit) scopes.add(e.id)
       else if (e.kind === 'kanban') for (const c of e.cards ?? []) scopes.add(rowKey(e.id, c.id))
     }
     const next = keep.filter((e) => scopes.has(e.scopeId))
