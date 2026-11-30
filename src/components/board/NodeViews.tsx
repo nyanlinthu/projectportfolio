@@ -614,7 +614,7 @@ function writeNum(k: string, v: number | null): void { try { if (v) localStorage
 
 /** Folds its content open/closed smoothly (height animates via grid rows 0fr ↔ 1fr; content stays mounted). */
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }): JSX.Element {
-  return <div className={`wb-fold ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-fold-in">{children}</div></div>
+  return <div className={`wb-collapse ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-collapse-in">{children}</div></div>
 }
 
 /**
