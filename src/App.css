@@ -1095,3 +1095,9 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-webchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-webchip:hover, .wb-webchip:focus-visible { background: rgba(245,239,226,.16); border-color: var(--gold); outline: none; }
 .wb-sticky .wb-webchip { background: rgba(22,41,78,.12); border-color: rgba(22,41,78,.25); color: #16294E; }
+
+/* pages on the board: a compact label, not a card (tap selects, tap again opens) */
+.wb-page.is-compact { width: auto; max-width: 280px; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-top-width: 2px; box-shadow: 0 4px 12px rgba(8,16,36,.35); cursor: pointer; }
+.wb-page.is-compact.has-size { max-width: none; }
+.wb-page-kind { font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gray); }
+.wb-page-name { font: 500 16px/1.25 var(--serif); color: var(--cream); overflow-wrap: anywhere; }

@@ -144,12 +144,11 @@ function ChecklistCard({ el, selected, onSelect }: { el: ChecklistEl; selected: 
 
 /** A standalone page as it sits on the board: its title and the first lines. Tap it again once selected to open it. */
 function PageCard({ el, selected, onSelect, onOpen }: { el: PageEl; selected: boolean; onSelect: (id: string | null) => void; onOpen: (id: string) => void }): JSX.Element {
+  // compact on the board: "Page" and its name only. Tap selects (to move or delete it), tap again opens it.
   return (
-    <Shell el={el} selected={selected} className="wb-page" resize="both" onTap={() => (selected ? onOpen(el.id) : onSelect(el.id))}>
-      <div className="wb-page-head"><span>Page</span>{!!el.links?.length && <span>{el.links.length} link{el.links.length === 1 ? '' : 's'}</span>}</div>
-      <div className="wb-page-title">{el.title || 'Untitled'}</div>
-      {el.body && <div className="wb-page-preview">{el.body}</div>}
-      <button className="wb-page-open" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(el.id)}>Open ⤢</button>
+    <Shell el={el} selected={selected} className="wb-page is-compact" onTap={() => (selected ? onOpen(el.id) : onSelect(el.id))}>
+      <span className="wb-page-kind">Page</span>
+      <span className="wb-page-name">{el.title || 'Untitled'}</span>
     </Shell>
   )
 }
