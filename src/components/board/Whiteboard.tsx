@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
 import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
-import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, RectangleHorizontal, Square } from 'lucide-react'
+import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, Fish, Network, RectangleHorizontal, RefreshCw, Square, Waypoints } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
 import { owningNodeId, parentScope, resolvePage, rowKey } from '@/lib/scope'
@@ -16,7 +16,7 @@ import { ROOT_ID, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { Person, report, usePresence } from '@/store/usePresence'
 import { canEdit, useSession } from '@/store/useSession'
-import { BoardNode, ConnectorEl, NodeKind, PageEl, ShapeKind, Tool } from '@/types'
+import { BoardNode, ConnectorEl, DiagramType, NodeKind, PageEl, ShapeKind, Tool } from '@/types'
 import AccountSheet from './AccountSheet'
 import AdminSheet from './AdminSheet'
 import InboxSheet, { useInbox } from './InboxSheet'
@@ -31,7 +31,7 @@ import DragRectLayer, { ClientRect } from './DragRectLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
 import PlansSheet from './PlansSheet'
-import { addStarterKit, isStarted, plansOf } from '@/lib/pmkit'
+import { addPlan, addStarterKit, isStarted, plansOf } from '@/lib/pmkit'
 import NodeSheet from './NodeSheet'
 import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/store/usePicked'
 import { PeerCursors, PeerMark, PresenceBar } from './Presence'
@@ -46,6 +46,11 @@ import Toolbar from './Toolbar'
 /** a cylinder lying on its side */
 const PipeIcon = ((p: { size?: number }) => <Cylinder {...p} style={{ transform: 'rotate(90deg)' }} />) as unknown as typeof Square
 
+const DIAGRAMS: { id: DiagramType; label: string; hint: string; Icon: typeof Square }[] = [
+  { id: 'fishbone', label: 'Fishbone', hint: 'Causes of one problem', Icon: Fish },
+  { id: 'loops', label: 'Causal loops', hint: 'What reinforces or balances what', Icon: RefreshCw },
+  { id: 'flow', label: 'Flow map', hint: 'Stages and volumes, in 3D', Icon: Waypoints },
+]
 const SHAPES: { id: ShapeKind; label: string; Icon: typeof Square }[] = [
   { id: 'rect', label: 'Step', Icon: Square },
   { id: 'round', label: 'Start / end', Icon: RectangleHorizontal },
@@ -271,6 +276,7 @@ export default function Whiteboard(): JSX.Element {
   }, [elements, visible, scopeId])
   const relations = useMemo(() => shownElements.filter((e): e is ConnectorEl => e.kind === 'connector'), [shownElements])
   const [shape, setShape] = useState<ShapeKind>('rect')
+  const [diagramType, setDiagramType] = useState<DiagramType>('fishbone')
   // Arrow tool: first tap picks where it starts, second tap where it points.
   const [connectFrom, setConnectFromState] = useState<string | null>(null)
   const connectFromRef = useRef<string | null>(null)
@@ -432,7 +438,7 @@ export default function Whiteboard(): JSX.Element {
     if (t === 'page') { const pid = els.add({ ...base, kind: 'page', x: cx - 100, y: cy - 30, title: '', body: '' }); setSelectedEl(pid); setTool('select'); setNamingPage(pid); return pid }
     if (t === 'table') { const id = els.add({ ...base, kind: 'table', x: cx - 200, y: cy - 20, ...starterTable() }); setSelectedEl(id); setTool('select'); return id }
     if (t === 'pool') { const id = els.add({ ...base, z: 0, kind: 'pool', x: cx - 380, y: cy - 20, dir: 'rows', w: 760, h: 420, title: '', lanes: [1, 2, 3].map((n) => ({ id: 'l' + Date.now().toString(36) + n, title: `Lane ${n}` })) }); setSelectedEl(id); setTool('select'); return id }
-    if (t === 'diagram') { const id = els.add({ ...base, kind: 'diagram', x: cx - 260, y: cy - 20, dw: 520, dh: 380, ...starterDiagram('fishbone') }); justPlaced.add(id); setSelectedEl(id); setTool('select'); return id }
+    if (t === 'diagram') { const id = els.add({ ...base, kind: 'diagram', x: cx - 260, y: cy - 20, dw: 520, dh: 380, ...starterDiagram(diagramType) }); justPlaced.add(id); setSelectedEl(id); setTool('select'); return id }
     if (t === 'kanban') { const id = els.add({ ...base, kind: 'kanban', x: cx - 160, y: cy - 20, cards: [] }); setSelectedEl(id); setTool('select'); return id }
   }
   /**
@@ -1031,6 +1037,17 @@ export default function Whiteboard(): JSX.Element {
     <div key="shapes" className="wb-swatches" role="group" aria-label="Shape">
       {SHAPES.map(({ id, label, Icon }) => <button key={id} title={label} aria-label={label} aria-pressed={shape === id} className={`wb-ctx-btn ${shape === id ? 'is-on' : ''}`} onClick={() => setShape(id)}><Icon size={18} /></button>)}
     </div>)
+  else if (tool === 'diagram') {
+    // the org chart is a project plan (a table that draws its chart), so it opens in that project's Plans
+    let proj: BoardNode | undefined = nodes[focus.id]
+    while (proj && proj.kind !== 'project') proj = proj.parentId ? nodes[proj.parentId] : undefined
+    const openOrg = (): void => { if (!proj) return; const id = addPlan(proj.id, 'orgchart'); setTool('select'); setPlansFor({ id: proj.id, open: id }) }
+    context.push(
+      <div key="diagrams" className="wb-swatches wb-diagram-pick" role="group" aria-label="What kind of diagram?">
+        {DIAGRAMS.map(({ id, label, hint, Icon }) => <button key={id} title={`${hint}. Then tap the board to place it`} aria-pressed={diagramType === id} className={`wb-ctx-btn ${diagramType === id ? 'is-on' : ''}`} onClick={() => setDiagramType(id)}><Icon size={18} /><span>{label}</span></button>)}
+        <button className="wb-ctx-btn" disabled={!proj || !editable} title={proj ? `Who reports to whom in ${proj.title}: opens its Organization chart plan` : 'Org charts belong to a project: open a project first'} onClick={openOrg}><Network size={18} /><span>Org chart</span></button>
+      </div>)
+  }
   else if (tool === 'draw') context.push(swatchRow(PEN_COLORS, penColor, setPenColor))
   else {
     if (stackTarget) context.push(

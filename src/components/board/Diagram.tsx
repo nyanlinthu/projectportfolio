@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom'
 import Shell from './ElementShell'
 import { useLinks } from './LinkContext'
 import { useEscape } from '@/hooks/useEscape'
-import { DIAGRAM_LABEL, findLoops, Loop, project, starterDiagram } from '@/lib/diagram'
+import { DIAGRAM_LABEL, findLoops, Loop, project } from '@/lib/diagram'
 import { searchIndex } from '@/lib/search'
 import { useElementStore } from '@/store/useElementStore'
-import { DiagramEl, DiagramType, FishBone, FlowAspect, FlowPipe, FlowStage, LoopLink, LoopVar } from '@/types'
+import { DiagramEl, FishBone, FlowAspect, FlowPipe, FlowStage, LoopLink, LoopVar } from '@/types'
 
 // Diagram elements: a fishbone, a causal loop diagram, or a 3D flow map, each drawn from its own data
 // (lib/diagram.ts). On the board a diagram is a static preview; tapping it opens an overlay over the board (never a
@@ -37,7 +37,6 @@ const isBlank = (el: DiagramEl): boolean => !el.bones?.some((b) => b.causes.leng
 function DiagramPeek({ el, fresh, onClose }: { el: DiagramEl; fresh: boolean; onClose: () => void }): JSX.Element {
   const update = useElementStore((s) => s.update)
   const [tab, setTab] = useState<'view' | 'edit'>(fresh ? 'edit' : 'view')
-  const [choosing, setChoosing] = useState(fresh)
   useEscape(onClose)
   const set = (patch: Partial<DiagramEl>): void => update(el.id, patch)
   return (
@@ -54,16 +53,6 @@ function DiagramPeek({ el, fresh, onClose }: { el: DiagramEl; fresh: boolean; on
           <button className="wb-x" onClick={onClose} aria-label="Close">✕</button>
         </header>
         <input className="wb-peek-title" value={el.title} placeholder="Name this diagram" maxLength={120} aria-label="Title" onChange={(e) => set({ title: e.target.value })} />
-        {choosing && (
-          <div className="wb-diagram-choose">
-            <span>What kind of diagram?</span>
-            {(['fishbone', 'loops', 'flow'] as DiagramType[]).map((t) => (
-              <button key={t} aria-pressed={el.type === t} onClick={() => { set({ bones: undefined, vars: undefined, arrows: undefined, stages: undefined, pipes: undefined, effect: undefined, loopNames: undefined, ...starterDiagram(t) }); setChoosing(false) }}>
-                <b>{DIAGRAM_LABEL[t]}</b><small>{t === 'fishbone' ? 'Causes of one problem' : t === 'loops' ? 'What reinforces or balances what' : 'Stages, volumes, in 3D'}</small>
-              </button>
-            ))}
-          </div>
-        )}
         {tab === 'view' ? <DiagramView el={el} interactive onLeave={onClose} /> : <DiagramEditor el={el} set={set} />}
       </section>
     </div>

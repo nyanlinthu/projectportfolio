@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
+import { FileText } from 'lucide-react'
 import { AutosizeTextarea, ChecklistEditor, ItemTextProps, useCanvasDrag } from 'canvas-kit'
 import Shell, { DRAG_Z } from './ElementShell'
 import TableCard from './TableCard'
@@ -144,10 +145,10 @@ function ChecklistCard({ el, selected, onSelect }: { el: ChecklistEl; selected: 
 
 /** A standalone page as it sits on the board: its title and the first lines. Tap it again once selected to open it. */
 function PageCard({ el, selected, onSelect, onOpen }: { el: PageEl; selected: boolean; onSelect: (id: string | null) => void; onOpen: (id: string) => void }): JSX.Element {
-  // compact on the board: "Page" and its name only. Tap selects (to move or delete it), tap again opens it.
+  // compact on the board, like a Google Docs chip: the page icon and its name. Tap selects (to move or delete it), tap again opens it.
   return (
     <Shell el={el} selected={selected} className="wb-page is-compact" onTap={() => (selected ? onOpen(el.id) : onSelect(el.id))}>
-      <span className="wb-page-kind">Page</span>
+      <FileText className="wb-page-icon" size={18} aria-label="Page" />
       <span className="wb-page-name">{el.title || 'Untitled'}</span>
     </Shell>
   )
