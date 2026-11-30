@@ -125,6 +125,8 @@ function TaskChip({ task, col, columns, axis, context, selected, movable, onSele
 }
 
 export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, myUid, by, axis, onSnapIn }: ViewProps & { by: 'project' | 'milestone'; axis: BoardAxis }): JSX.Element {
+  // by priority, a project's tasks can be split by milestone too (default) or kept together; remembered on this device
+  const [prioMs, setPrioMs] = useState(() => readNum('fb.board.prioWhole') !== 1)
   const lanes = useMemo(() => boardLanes(focus, nodes, board.kids, by), [focus, nodes, board, by])
   const columns = useMemo(() => axis.columns(lanes.flatMap((l) => l.tasks)), [lanes, axis])
   const count = (tasks: BoardNode[], c: BoardColumnDef): number => tasks.filter((t) => axis.of(t) === c.id).length
@@ -220,7 +222,9 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
 
   return (
     <div ref={scroll.panel} className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: Math.max(1, Math.min(columns.length, Math.floor((win.w - 72) / (COL_W + 8)))) * (COL_W + 8) + 24 }} onPointerDown={stop}>
-      <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>{axis.id === 'priority' ? 'priority' : 'tasks'} by {by}</span></div>
+      <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>{axis.id === 'priority' ? 'priority' : 'tasks'} by {by}</span>
+        {axis.id === 'priority' && by === 'project' && <button className={`wb-vtime-wrap ${prioMs ? 'is-on' : ''}`} onClick={() => { setPrioMs(!prioMs); writeNum('fb.board.prioWhole', prioMs ? 1 : null) }}
+          title="Split each project's tasks by milestone, or keep the whole project together">{prioMs ? 'By milestone' : 'Whole project'}</button>}</div>
       <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
       <div className="wb-vboard-cols is-sticky">
         {columns.map((c) => <div key={c.id} style={{ width: COL_W, color: c.color }} title={c.hint}><i style={{ background: c.color }} />{c.name}<em>{lanes.reduce((n, l) => n + count(l.tasks, c), 0)}</em></div>)}
@@ -243,7 +247,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
           <button className="wb-vlane-head" onClick={() => toggle(l.id)} aria-expanded={!folded.has(l.id)}>
             <i>{folded.has(l.id) ? '▸' : '▾'}</i><b>{l.title}</b>{l.context && !group && <span>{l.context}</span>}<em>{l.tasks.length}</em>
           </button>
-          {!folded.has(l.id) && (by === 'project' && axis.id === 'status' && nodes[l.id]
+          {!folded.has(l.id) && (by === 'project' && (axis.id === 'status' || prioMs) && nodes[l.id]
             // a project's tasks are sub-grouped by milestone, each with its own row of columns (by priority the
             // project's tasks stay together: what to do first is decided across the whole project)
             ? boardLanes(nodes[l.id], nodes, board.kids, 'milestone').map((m) => (
