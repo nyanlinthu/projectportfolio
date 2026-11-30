@@ -485,9 +485,18 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const months: { x: number; label: string }[] = []
   for (let d = first; d <= last; d++) {
     const date = new Date(`${ymdOf(d)}T00:00:00Z`)
-    if (d === first || date.getUTCDate() === 1) months.push({ x: (d - first) * dayW, label: date.toLocaleDateString('en-GB', { month: 'long', ...(d === first || date.getUTCMonth() === 0 ? { year: 'numeric' } : {}), timeZone: 'UTC' }) })
+    if (d === first || date.getUTCDate() === 1) months.push({ x: (d - first) * dayW, label: date.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) })
   }
 
+  // years: a band per calendar year above the months; the current one is gold, and a line marks each 1 January
+  const thisYear = new Date(`${ymdOf(today)}T00:00:00Z`).getUTCFullYear()
+  const years: { y: number; x: number; w: number }[] = []
+  for (let y = new Date(`${ymdOf(first)}T00:00:00Z`).getUTCFullYear(); ; y++) {
+    const a = Math.max(first, dayOf(`${y}-01-01`)), b = Math.min(last, dayOf(`${y + 1}-01-01`))
+    if (a >= last) break
+    years.push({ y, x: (a - first) * dayW, w: (b - a) * dayW })
+  }
+  const HEAD = 50
   // dependency arrows between rows on screen: from the end of the one that must finish to the start of the one waiting
   const yOf = new Map<string, number>()
   let rowCount = 0
@@ -525,11 +534,12 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
           title="Keep today's plan to compare against when dates move">{armBase ? 'Tap again to replace the baseline' : hasBase ? 'Re-save baseline' : 'Save baseline'}</button>}</div>
       <div ref={scroll.scroller} className="wb-vtime-grid" style={{ maxHeight: gridH, gridTemplateColumns: `${NAME_W}px ${W}px`, ['--name-w' as string]: `${NAME_W}px` }} onPointerDown={scroll.onPointerDown}>
         <div className="wb-vtime-corner">Name<i className="wb-vtime-namegrip" onPointerDown={resizeName} onDoubleClick={() => { setNameW(null); writeNum('fb.tl.nameW', null) }} title="Drag to widen the names (double-click resets)" /></div>
-        <div className="wb-vtime-months" style={{ height: 30 }}>
+        <div className="wb-vtime-months" style={{ height: HEAD }}>
+          {years.map((y) => <b key={y.y} className={`wb-vtime-year ${y.y === thisYear ? 'is-now' : ''}`} style={{ left: y.x, width: y.w }}><em>{y.y}</em></b>)}
           {months.map((m) => <span key={m.x} style={{ left: m.x }}>{m.label}</span>)}
           <span className="is-today" style={{ left: (today - first) * dayW }}>Today</span>
         </div>
-        <svg className="wb-vlinks" style={{ left: NAME_W, top: 31, width: W, height: rowCount * ROW_H }} aria-hidden="true">
+        <svg className="wb-vlinks" style={{ left: NAME_W, top: HEAD + 1, width: W, height: rowCount * ROW_H }} aria-hidden="true">
           <defs><marker id="wb-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="context-stroke" /></marker></defs>
           {links.map((l) => (
             <g key={l.key} className={`wb-vlink ${l.bad ? 'is-bad' : ''}`}>
@@ -555,6 +565,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
             </div>,
             <div key={`${r.node.id}-b`} data-row={r.node.id} className="wb-vtime-lane" style={{ height: ROW_H, backgroundSize: `${Math.max(dayW * 7, 20)}px 100%` }}>
               <i className="wb-vtime-now" style={{ left: (today - first) * dayW }} />
+              {years.slice(1).map((y) => <i key={y.y} className="wb-vtime-ynew" style={{ left: y.x }} />)}
               {r.node.baseStart && r.node.baseEnd && <i className="wb-vbase-line" title={`Baseline ${r.node.baseStart} → ${r.node.baseEnd}`}
                 style={{ left: (dayOf(r.node.baseStart) - first) * dayW, width: Math.max((dayOf(r.node.baseEnd) - dayOf(r.node.baseStart) + 1) * dayW, 4) }} />}
               {len > 0

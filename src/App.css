@@ -449,8 +449,8 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-vtime-grid .wb-vtime-name { position: sticky; left: 0; z-index: 100002; }
 .wb-vtime-corner { display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gray); }
 .wb-vtime-months { position: relative; border-bottom: 1px solid var(--rule); }
-.wb-vtime-months span { position: absolute; top: 7px; padding-left: 6px; font: 600 13px var(--sans); color: var(--cream); white-space: nowrap; }
-.wb-vtime-months span.is-today { top: 16px; padding: 0 5px; transform: translateX(-50%); font: 10px var(--mono); color: var(--gold); background: var(--panel); }
+.wb-vtime-months span { position: absolute; top: 26px; padding-left: 6px; font: 600 13px var(--sans); color: var(--cream); white-space: nowrap; }
+.wb-vtime-months span.is-today { top: 36px; padding: 0 5px; transform: translateX(-50%); font: 10px var(--mono); color: var(--gold); background: var(--panel); }
 .wb-vtime-name { display: flex; align-items: center; gap: 6px; min-width: 0; background: var(--panel); border: 0; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); color: var(--cream); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
 .wb-vtime-name i { flex: none; width: 12px; font: normal 11px var(--mono); color: var(--gray); }
 .wb-vtime-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1164,3 +1164,10 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-linkdraw path { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 5 4; }
 .wb-vtime-lane.is-linktarget { background-color: rgba(201,166,75,.12); }
 .wb-vtime-lane.is-linktarget .wb-vbar { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* year band above the months (current year in gold) and a line at each 1 January */
+.wb-vtime-year { position: absolute; top: 0; height: 22px; border-left: 2px solid rgba(245,239,226,.35); border-bottom: 1px solid var(--rule); background: rgba(245,239,226,.03); }
+.wb-vtime-year em { position: sticky; left: calc(var(--name-w) + 6px); display: inline-block; padding: 3px 8px; font: 700 12px var(--mono); font-style: normal; letter-spacing: .08em; color: var(--gray); }
+.wb-vtime-year.is-now { background: rgba(201,166,75,.14); border-left-color: var(--gold); }
+.wb-vtime-year.is-now em { color: var(--gold); }
+.wb-vtime-ynew { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid rgba(245,239,226,.22); pointer-events: none; }
