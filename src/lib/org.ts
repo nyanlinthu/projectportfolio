@@ -46,7 +46,7 @@ export interface RaciCheck { rows: RaciRow[]; bad: number; overloaded: { name: s
 
 /**
  * One Accountable and at least one Responsible per row is the RACI rule. Also: people who are Accountable for too
- * much, and milestones of the project no row points at (milestones, not tasks: flagging every task is noise).
+ * much, and milestones of the project that no row points at, directly or through a task under them.
  */
 export function raciCheck(t: Table, projectId: string, nodes: Record<string, BoardNode>): RaciCheck {
   const what = colOf(t, 'Deliverable / activity'), R = colOf(t, 'Responsible'), A = colOf(t, 'Accountable'), work = colOf(t, 'Work')
@@ -64,7 +64,10 @@ export function raciCheck(t: Table, projectId: string, nodes: Record<string, Boa
   }
   const limit = Math.max(3, Math.ceil(rows.length * 0.5))
   const overloaded = [...aCount].filter(([, n]) => n > limit).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
-  const covers = (n: BoardNode): boolean => { for (let c: BoardNode | undefined = n; c; c = c.parentId ? nodes[c.parentId] : undefined) if (linked.has(c.id)) return true; return false }
-  const uncovered = Object.values(nodes).filter((n) => n.kind === 'milestone' && n.parentId === projectId && !covers(n))
+  // a milestone is covered when a row links it, something above it, or anything under it
+  const covered = new Set<string>()
+  for (const k of linked) for (let c: BoardNode | undefined = nodes[k]; c; c = c.parentId ? nodes[c.parentId] : undefined) covered.add(c.id)
+  const above = (n: BoardNode): boolean => { for (let c: BoardNode | undefined = n; c; c = c.parentId ? nodes[c.parentId] : undefined) if (linked.has(c.id)) return true; return false }
+  const uncovered = Object.values(nodes).filter((n) => n.kind === 'milestone' && n.parentId === projectId && !covered.has(n.id) && !above(n))
   return { rows, bad: rows.filter((r) => r.issues.length).length, overloaded, uncovered }
 }

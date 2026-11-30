@@ -6,7 +6,7 @@ import { BoardNode, TableColumn, TableRow } from '@/types'
 // no requirement asks for. Pure: the caller passes each card's percent from deriveBoard().view, so progress is
 // never recomputed here.
 
-export type TraceFlag = 'no-work' | 'in-progress' | 'ready-to-verify' | 'verified' | 'verified-early'
+export type TraceFlag = 'no-work' | 'not-started' | 'in-progress' | 'ready-to-verify' | 'verified' | 'verified-early'
 export interface TraceRow { rowId: string; title: string; priority: string; pct: number; links: number; flag: TraceFlag }
 export interface Trace { rows: TraceRow[]; mustGaps: number; untraced: BoardNode[] }
 
@@ -26,7 +26,7 @@ export function traceRequirements(
     const pct = work.length ? Math.round(work.reduce((s, n) => s + pctOf(n), 0) / work.length) : 0
     const verified = !!ver && r.cells[ver] === 'true'
     const flag: TraceFlag = verified ? (work.length && pct >= 100 ? 'verified' : 'verified-early')
-      : !work.length ? 'no-work' : pct >= 100 ? 'ready-to-verify' : 'in-progress'
+      : !work.length ? 'no-work' : pct >= 100 ? 'ready-to-verify' : pct > 0 ? 'in-progress' : 'not-started'
     rows.push({ rowId: r.id, title, priority: (pri && r.cells[pri]) || '', pct, links: work.length, flag })
   }
   // Linking a milestone covers the tasks under it. Untraced = leaf tasks in this project with no linked self or ancestor.

@@ -30,5 +30,5 @@ assert.equal(rc.bad, 2)
 assert.deepEqual(rc.overloaded, [{ name: 'Director', count: 5 }]) // limit = max(3, ceil(6 × 0.5)) = 3
 assert.deepEqual(rc.uncovered.map((n) => n.id), []) // row c links the project, which covers every milestone
 const rc2 = raciCheck({ id: 'R', columns: cols(['Deliverable / activity', 'Responsible', 'Accountable', 'Work']), rows: [row('a', ['Terms', 'L', 'D', 't M2'])] }, 'P', nodes)
-assert.deepEqual(rc2.uncovered.map((n) => n.id), ['M1', 'M3']) // linking a task under M1 does not cover M1
+assert.deepEqual(rc2.uncovered.map((n) => n.id), ['M3']) // a task under M1 covers M1
 console.log('org ok')

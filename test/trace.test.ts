@@ -9,6 +9,8 @@ const nodes = Object.fromEntries([mk('P', 'project'), mk('M', 'milestone', 'P'),
 const pct: Record<string, number> = { M: 50, t1: 100, t2: 0, t3: 0 }
 const columns: TableColumn[] = ['Requirement', 'Priority', 'Delivered by', 'Verified'].map((name, i) => ({ id: 'c' + i, name, type: 'text' }))
 const row = (id: string, cells: string[]): TableRow => ({ id, cells: Object.fromEntries(cells.map((v, i) => ['c' + i, v])) } as TableRow)
+const t0 = traceRequirements({ columns, rows: [row('z', ['Z', 'Must', 't2', ''])] }, 'P', nodes, (n) => pct[n.id] ?? 0)
+assert.equal(t0.rows[0].flag, 'not-started')
 const t = traceRequirements({ columns, rows: [
   row('a', ['Login', 'Must', 't1', '']), row('b', ['Export', 'Must', '', '']), row('c', ['Reports', 'Should', 'M gone', 'true']),
   row('d', ['Fast', 'Could', 't1', 'true']), row('e', ['', 'Must', '', '']),

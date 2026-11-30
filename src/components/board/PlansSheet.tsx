@@ -1,5 +1,5 @@
 import { useEscape } from '@/hooks/useEscape'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChecklistEditor } from 'canvas-kit'
 import { addPlan, addStarterKit, isStarted, Plan, plansOf, STARTER, templateOf, TEMPLATES } from '@/lib/pmkit'
 import { useElementStore } from '@/store/useElementStore'
@@ -161,6 +161,7 @@ function RiskMatrix({ table }: { table: Extract<Plan, { kind: 'table' }> }): JSX
 
 const FLAG: Record<TraceFlag, { label: string; color: string }> = {
   'no-work': { label: 'No work linked', color: '#C0392B' },
+  'not-started': { label: 'Not started', color: '#8A93A6' },
   'in-progress': { label: 'In progress', color: '#C9A64B' },
   'ready-to-verify': { label: 'Built, verify it', color: '#7FB3D5' },
   verified: { label: 'Verified', color: '#92A524' },
@@ -208,6 +209,9 @@ const TEAM_COLOR: Record<string, string> = {
  */
 function OrgChart({ table }: { table: Extract<Plan, { kind: 'table' }> }): JSX.Element {
   const t = useMemo(() => orgTree(table), [table])
+  const scroller = useRef<HTMLDivElement>(null)
+  // a wide tree opens centred on the top of the chart, not on its left-most branch
+  useLayoutEffect(() => { const s = scroller.current; if (s) s.scrollLeft = (s.scrollWidth - s.clientWidth) / 2 }, [t.roots.length])
   if (!t.roots.length) return <p className="wb-trace-cap">Add a role per row, then link who it reports to in <b>Reports to</b> (another row). The chart draws itself here.</p>
   const Box = ({ n }: { n: OrgNode }): JSX.Element => (
     <li>
@@ -220,7 +224,7 @@ function OrgChart({ table }: { table: Extract<Plan, { kind: 'table' }> }): JSX.E
   )
   return (
     <figure className="wb-org" aria-label="Organization chart">
-      <div className="wb-org-scroll"><ul className="wb-org-tree">{t.roots.map((n) => <Box key={n.rowId} n={n} />)}</ul></div>
+      <div className="wb-org-scroll" ref={scroller}><ul className="wb-org-tree">{t.roots.map((n) => <Box key={n.rowId} n={n} />)}</ul></div>
       <figcaption className="wb-trace-cap">
         {t.roots.length > 1 && <span className="is-warn">{t.roots.length} tops: link each to who they report to, or leave one. </span>}
         {t.cycles > 0 && <span className="is-bad">{t.cycles} reporting loop{t.cycles > 1 ? 's' : ''} broken. </span>}
