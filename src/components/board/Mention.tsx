@@ -149,11 +149,24 @@ function WebIcon({ kind }: { kind: WebKind }): JSX.Element {
  * A web address as a chip (like Google Docs' smart chips): product mark + a name. Opens in a new tab; never
  * starts a drag or a tap on whatever it sits in. `[name](https://…)` names it, otherwise it says what it is.
  */
+// A chip on the whiteboard must not block dragging what it sits in. Its pointerdown bubbles (so the note drags);
+// the note's tap handler asks takeChipTap() first: a tap that began on a chip opens the link instead of editing.
+let chipTap: string | null = null
+export function takeChipTap(): string | null { const u = chipTap; chipTap = null; return u }
+
 export function WebChip({ url, label }: { url: string; label?: string }): JSX.Element {
   const k = webKind(url)
+  const onBoard = (t: EventTarget): boolean => !!(t as HTMLElement).closest('.freeform-el.wb-text, .freeform-el.wb-sticky, .freeform-el.wb-shape')
   return (
-    <a className={`wb-webchip is-${k.kind}`} href={url} target="_blank" rel="noopener noreferrer" title={url}
-      onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+    <a className={`wb-webchip is-${k.kind}`} href={url} target="_blank" rel="noopener noreferrer" title={url} draggable={false}
+      onPointerDown={(e) => {
+        if (!onBoard(e.currentTarget)) { e.stopPropagation(); return }
+        chipTap = url
+        const clear = (): void => { window.setTimeout(() => { chipTap = null }, 0) }
+        window.addEventListener('pointerup', clear, { once: true })
+      }}
+      onPointerUp={(e) => { if (!onBoard(e.currentTarget)) e.stopPropagation() }}
+      onClick={(e) => { e.stopPropagation(); if (onBoard(e.currentTarget) && e.detail > 0) e.preventDefault() }}>
       <WebIcon kind={k.kind} /><span>{label ?? k.name}</span>
     </a>
   )

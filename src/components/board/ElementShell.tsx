@@ -3,6 +3,7 @@ import { topZ } from '@/lib/stack'
 import { isOnPool, useElementStore } from '@/store/useElementStore'
 import { BoardElement } from '@/types'
 import { PeerMark } from './Presence'
+import { takeChipTap } from './Mention'
 import { CORNERS, DIRS, Dir, handlePos } from './resizeHandles'
 import { endPoolDrag, groupMoved, pick, pickModifier, usePicked } from '@/store/usePicked'
 
@@ -33,7 +34,7 @@ export default function Shell({ el, selected, onTap, className, children, resize
       }
       groupMoved(el.id, dx, dy)
     },
-    onTap: () => { if (pickModifier()) pick(el.id); else onTap() }, liftScale: 1.02, dragZ: DRAG_Z })
+    onTap: () => { const url = takeChipTap(); if (url) { window.open(url, '_blank', 'noopener,noreferrer'); return } if (pickModifier()) pick(el.id); else onTap() }, liftScale: 1.02, dragZ: DRAG_Z })
   // Edge and corner handles. Dragging a west/north handle also moves the element so the opposite side stays put.
   // The board may be zoomed, so screen pixels are divided by the element's on-screen scale.
   const startResize = (dir: Dir) => (e: React.PointerEvent<HTMLSpanElement>): void => {

@@ -359,20 +359,38 @@ function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row:
     const up = (): void => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up) }
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up)
   }
-  // drag from the dot at the end onto another bar to make that one wait for this one (finish-to-start)
-  const startLink = (e: React.PointerEvent): void => {
+  // Notion-style dependency: a dot at each end. Drag from the END dot onto another bar = that one waits for this
+  // one; from the START dot = this one waits for that one. A live line follows the pointer and the bar under it lights.
+  const startLink = (side: 'end' | 'start') => (e: React.PointerEvent): void => {
     e.stopPropagation(); e.preventDefault()
+    const dot = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const x0 = dot.left + dot.width / 2, y0 = dot.top + dot.height / 2
+    const NS = 'http://www.w3.org/2000/svg'
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'wb-linkdraw')
+    const path = document.createElementNS(NS, 'path'); svg.appendChild(path); document.body.appendChild(svg)
     document.body.classList.add('is-linking')
+    let hot: Element | null = null
+    const targetAt = (x: number, y: number): Element | null => {
+      const row = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-row]')
+      return row && row.getAttribute('data-row') !== n.id ? row : null
+    }
+    const mv = (ev: PointerEvent): void => {
+      const x1 = ev.clientX, y1 = ev.clientY, c = Math.max(30, Math.abs(x1 - x0) / 2) * (side === 'end' ? 1 : -1)
+      path.setAttribute('d', `M${x0} ${y0} C${x0 + c} ${y0} ${x1 - c} ${y1} ${x1} ${y1}`)
+      const t = targetAt(x1, y1)
+      if (t !== hot) { hot?.classList.remove('is-linktarget'); t?.classList.add('is-linktarget'); hot = t }
+    }
     const up = (ev: PointerEvent): void => {
-      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
+      svg.remove(); hot?.classList.remove('is-linktarget')
       document.body.classList.remove('is-linking')
-      const to = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest('[data-row]')?.getAttribute('data-row')
-      if (!to || to === n.id) return
-      const all = useBoardStore.getState().nodes
-      const after = linkPatch(n.id, to, all)
+      const other = targetAt(ev.clientX, ev.clientY)?.getAttribute('data-row')
+      if (!other) return
+      const [from, to] = side === 'end' ? [n.id, other] : [other, n.id]
+      const after = linkPatch(from, to, useBoardStore.getState().nodes)
       if (after) updateNode(to, { after })
     }
-    window.addEventListener('pointerup', up)
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
   }
   return (
     <div ref={drag.ref} className={`wb-vbar ${selected ? 'is-selected' : ''} ${movable ? 'is-movable' : ''} ${row.own ? '' : 'is-derived'}`} style={{ ...drag.style, left, minWidth: width }} title={`Planned ${row.start} → ${row.end}`} {...drag.handlers}>
@@ -386,7 +404,8 @@ function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row:
         {n.assignee && <span>{n.assignee}</span>}
       </div>
       {movable && <i className="wb-vbar-grip" onPointerDown={resize} aria-label="Drag to change the planned finish" />}
-      {movable && <i className="wb-vbar-link" onPointerDown={startLink} title="Drag onto another bar: that one starts after this finishes" />}
+      {movable && <i className="wb-vbar-link is-start" onPointerDown={startLink('start')} title="Drag onto another bar: this one starts after that finishes" />}
+      {movable && <i className="wb-vbar-link" onPointerDown={startLink('end')} title="Drag onto another bar: that one starts after this finishes" />}
     </div>
   )
 }
@@ -425,16 +444,40 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const dated = rows.filter((r) => r.start && r.end)
   const acts = rows.map((r) => actualSpan(r.node.id, nodes, board.kids))
   const actDays = [...acts.flatMap((a) => [a.start, a.end]), ...rows.flatMap((r) => [r.node.baseStart, r.node.baseEnd])].filter(Boolean).map((d) => dayOf(d as string))
-  const first = Math.min(today, ...dated.map((r) => dayOf(r.start as string)), ...actDays) - 5
+  // three months of the past stay in view, so what already happened can be read and re-planned
+  const first = Math.min(today - 91, ...dated.map((r) => dayOf(r.start as string)), ...actDays) - 5
   const last = Math.max(today, ...dated.map((r) => dayOf(r.end as string)), ...actDays) + 12
   const days = last - first
   const dayW = Math.max(3, Math.min(26, 1100 / days))
   // room after the last day for the label of a short bar that ends there, so nothing spills out of the panel
   const W = Math.round(days * dayW) + 260
   const phone = window.innerWidth < 640
-  const NAME_W = phone ? 124 : 230
+  // the name column and the panel itself can be dragged wider/taller; remembered on this device
+  const [nameW, setNameW] = useState<number | null>(() => readNum('fb.tl.nameW'))
+  const [size, setSize] = useState<{ w: number; h: number } | null>(() => { const w = readNum('fb.tl.w'), h = readNum('fb.tl.h'); return w && h ? { w, h } : null })
+  const NAME_W = nameW ?? (phone ? 124 : 230)
   const win = useWindowSize()
-  const panelW = Math.min(NAME_W + W + 26, Math.max(340, win.w - 72))
+  const panelW = size?.w ?? Math.min(NAME_W + W + 26, Math.max(340, win.w - 72))
+  const gridH = size ? Math.max(200, size.h) : viewH(win.h)
+  // drag helper in board units (the board may be zoomed): calls back with how far the pointer has moved
+  const dragBy = (e: React.PointerEvent, cb: (dx: number, dy: number) => void, done: () => void): void => {
+    e.stopPropagation(); e.preventDefault()
+    const host = scroll.panel.current
+    const zoom = host ? host.getBoundingClientRect().width / (host.offsetWidth || 1) || 1 : 1
+    const x0 = e.clientX, y0 = e.clientY
+    const mv = (m: PointerEvent): void => cb((m.clientX - x0) / zoom, (m.clientY - y0) / zoom)
+    const up = (): void => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); done() }
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+  }
+  const resizeName = (e: React.PointerEvent): void => {
+    const w0 = NAME_W; let w = w0
+    dragBy(e, (dx) => { w = Math.round(Math.min(700, Math.max(90, w0 + dx))); setNameW(w) }, () => writeNum('fb.tl.nameW', w))
+  }
+  const resizePanel = (e: React.PointerEvent): void => {
+    const sc = scroll.scroller.current
+    const w0 = panelW, h0 = sc?.clientHeight ?? gridH; let w = w0, h = h0
+    dragBy(e, (dx, dy) => { w = Math.round(Math.max(340, w0 + dx)); h = Math.round(Math.max(200, h0 + dy)); setSize({ w, h }) }, () => { writeNum('fb.tl.w', w); writeNum('fb.tl.h', h) })
+  }
   const scroll = useTimelineScroll((today - first) * dayW, onSnapIn)
   // a label at the start of each month
   const months: { x: number; label: string }[] = []
@@ -467,8 +510,8 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
         <span className="wb-vlegend"><i className="is-plan" />Planned <i className="is-act" />Actual{hasBase && <><i className="is-base" />Baseline</>}</span>
         {canEdit && <button className={`wb-vbase ${armBase ? 'is-armed' : ''}`} onClick={saveBaseline}
           title="Keep today's plan to compare against when dates move">{armBase ? 'Tap again to replace the baseline' : hasBase ? 'Re-save baseline' : 'Save baseline'}</button>}</div>
-      <div ref={scroll.scroller} className="wb-vtime-grid" style={{ maxHeight: viewH(win.h), gridTemplateColumns: `${NAME_W}px ${W}px`, ['--name-w' as string]: `${NAME_W}px` }} onPointerDown={scroll.onPointerDown}>
-        <div className="wb-vtime-corner">Name</div>
+      <div ref={scroll.scroller} className="wb-vtime-grid" style={{ maxHeight: gridH, gridTemplateColumns: `${NAME_W}px ${W}px`, ['--name-w' as string]: `${NAME_W}px` }} onPointerDown={scroll.onPointerDown}>
+        <div className="wb-vtime-corner">Name<i className="wb-vtime-namegrip" onPointerDown={resizeName} onDoubleClick={() => { setNameW(null); writeNum('fb.tl.nameW', null) }} title="Drag to widen the names (double-click resets)" /></div>
         <div className="wb-vtime-months" style={{ height: 30 }}>
           {months.map((m) => <span key={m.x} style={{ left: m.x }}>{m.label}</span>)}
           <span className="is-today" style={{ left: (today - first) * dayW }}>Today</span>
@@ -533,6 +576,9 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
         </div>
       )}
       {canEdit && <AddBar focus={focus} nodes={nodes} board={board} withDates />}
+      <i className="wb-vtime-sizegrip" onPointerDown={resizePanel} onDoubleClick={() => { setSize(null); writeNum('fb.tl.w', null); writeNum('fb.tl.h', null) }} title="Drag to resize the timeline (double-click resets)" />
     </div>
   )
 }
+function readNum(k: string): number | null { try { const v = Number(localStorage.getItem(k)); return v > 0 ? v : null } catch { return null } }
+function writeNum(k: string, v: number | null): void { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k) } catch { /* private mode */ } }
