@@ -6,6 +6,7 @@ import { useElementStore } from '@/store/useElementStore'
 import { useBoardStore } from '@/store/useBoardStore'
 import { deriveBoard } from '@/lib/board'
 import { traceRequirements, TraceFlag } from '@/lib/trace'
+import { OrgNode, orgTree, raciCheck } from '@/lib/org'
 import { BoardNode } from '@/types'
 import { AutosizeTextarea } from 'canvas-kit'
 import TableCard from './TableCard'
@@ -114,6 +115,8 @@ function PlanDoc({ doc, projectId, canEdit, onOpenRow, onTitle, onBody, onGroups
         {t?.hint && <p className="wb-plans-hint">{t.hint}</p>}
         {doc.kit === 'risks' && <RiskMatrix table={doc} />}
         {doc.kit === 'requirements' && <TraceCoverage table={doc} projectId={projectId} />}
+        {doc.kit === 'orgchart' && <OrgChart table={doc} />}
+        {doc.kit === 'raci' && <RaciCheckPanel table={doc} projectId={projectId} />}
         <TableCard el={doc} selected onSelect={() => undefined} onOpenRow={onOpenRow} />
       </div>
     )
@@ -190,6 +193,62 @@ function TraceCoverage({ table, projectId }: { table: Extract<Plan, { kind: 'tab
         ))}
       </ul>
       {t.untraced.length > 0 && <p className="wb-trace-cap is-warn">Untraced: {t.untraced.slice(0, 6).map((n) => n.title).join(' · ')}{t.untraced.length > 6 ? ` +${t.untraced.length - 6}` : ''}</p>}
+    </figure>
+  )
+}
+
+const TEAM_COLOR: Record<string, string> = {
+  Governance: '#C9A64B', Sporting: '#7FB3D5', Talent: '#92A524', Operations: '#D9925B', Commercial: '#B79AD6',
+  Welfare: '#E59A8C', 'Shared service': '#8A93A6', External: '#8A93A6',
+}
+
+/**
+ * The organization chart, drawn from the table under it (lib/org.ts): a top-down tree on wide screens, an indented
+ * outline on a phone (CSS only). AI agents and freelancers are dashed so the people stand out.
+ */
+function OrgChart({ table }: { table: Extract<Plan, { kind: 'table' }> }): JSX.Element {
+  const t = useMemo(() => orgTree(table), [table])
+  if (!t.roots.length) return <p className="wb-trace-cap">Add a role per row, then link who it reports to in <b>Reports to</b> (another row). The chart draws itself here.</p>
+  const Box = ({ n }: { n: OrgNode }): JSX.Element => (
+    <li>
+      <span className={`wb-org-box ${n.kind && n.kind !== 'Person' ? 'is-dashed' : ''}`} style={{ '--team': TEAM_COLOR[n.team] ?? '#8A93A6' } as React.CSSProperties}>
+        <b>{n.role}</b>
+        {(n.person || n.team || n.phase) && <small>{[n.person, n.kind === 'AI agent' ? 'AI agent' : n.team, n.phase].filter(Boolean).join(' · ')}</small>}
+      </span>
+      {n.children.length > 0 && <ul>{n.children.map((c) => <Box key={c.rowId} n={c} />)}</ul>}
+    </li>
+  )
+  return (
+    <figure className="wb-org" aria-label="Organization chart">
+      <div className="wb-org-scroll"><ul className="wb-org-tree">{t.roots.map((n) => <Box key={n.rowId} n={n} />)}</ul></div>
+      <figcaption className="wb-trace-cap">
+        {t.roots.length > 1 && <span className="is-warn">{t.roots.length} tops: link each to who they report to, or leave one. </span>}
+        {t.cycles > 0 && <span className="is-bad">{t.cycles} reporting loop{t.cycles > 1 ? 's' : ''} broken. </span>}
+        {t.dangling > 0 && <span className="is-warn">{t.dangling} “Reports to” not a row of this chart. </span>}
+        Dashed = AI agent or freelance.
+      </figcaption>
+    </figure>
+  )
+}
+
+/** The RACI rule check (lib/org.ts): one Accountable, at least one Responsible, nobody answering for everything. */
+function RaciCheckPanel({ table, projectId }: { table: Extract<Plan, { kind: 'table' }>; projectId: string }): JSX.Element {
+  const nodes = useBoardStore((s) => s.nodes)
+  const c = useMemo(() => raciCheck(table, projectId, nodes), [table, projectId, nodes])
+  if (!c.rows.length) return <p className="wb-trace-cap">One row per deliverable or decision. Exactly one person is <b>Accountable</b>; at least one is <b>Responsible</b>.</p>
+  const ok = !c.bad && !c.overloaded.length && !c.uncovered.length
+  return (
+    <figure className="wb-trace" aria-label="RACI check">
+      <figcaption className="wb-trace-cap">
+        {ok ? <b>All {c.rows.length} rows have one Accountable and a Responsible.</b> : <b>{c.rows.length - c.bad}/{c.rows.length} rows pass</b>}
+        {c.overloaded.map((o) => <span key={o.name} className="is-warn"> · {o.name} is Accountable for {o.count}</span>)}
+        {c.uncovered.length > 0 && <span className="is-warn" title={c.uncovered.map((n) => n.title).join(', ')}> · {c.uncovered.length} milestone{c.uncovered.length > 1 ? 's' : ''} with no RACI row</span>}
+      </figcaption>
+      {c.bad > 0 && <ul className="wb-trace-list">
+        {c.rows.filter((r) => r.issues.length).map((r) => (
+          <li key={r.rowId} className="is-two"><span className="wb-trace-name">{r.title}</span><span className="wb-trace-flag" style={{ color: '#E06B5E' }}>{r.issues.join(' · ')}</span></li>
+        ))}
+      </ul>}
     </figure>
   )
 }

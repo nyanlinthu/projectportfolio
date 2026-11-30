@@ -44,9 +44,7 @@ export const newOption = (name: string, n: number): ColumnOption => ({ id: id('o
 export const defaultOptions = (t: ColumnType): ColumnOption[] | undefined =>
   t === 'status' ? [{ id: id('o'), name: 'Not started', color: '#8A93A6' }, { id: id('o'), name: 'In progress', color: '#C9A64B' }, { id: id('o'), name: 'Done', color: '#92A524' }]
     : hasOptions(t) ? [] : undefined
-export const splitMulti = (raw: string | undefined): string[] => (raw ?? '').split(',').map((x) => x.trim()).filter(Boolean)
-export const joinMulti = (values: string[]): string => [...new Set(values)].join(', ')
-export { joinLinks, splitLinks } from '@/lib/links'
+export { joinLinks, joinMulti, splitLinks, splitMulti } from '@/lib/links'
 
 export const fmtTime = (ms: number | undefined): string =>
   ms ? new Date(ms).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''

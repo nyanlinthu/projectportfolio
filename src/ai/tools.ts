@@ -229,7 +229,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'add_plan',
-    description: `Add a project plan (PMBOK knowledge-area document) to a project; it appears in that project's Plans sheet. Templates: ${TEMPLATES.map((t) => `${t.id} (${t.title}, ${t.area})`).join('; ')}. Use "starter" for the five every project starts with.`,
+    description: `Add a project plan (PMBOK knowledge-area document) to a project; it appears in that project's Plans sheet. Templates: ${TEMPLATES.map((t) => `${t.id} (${t.title}, ${t.area})`).join('; ')}. Use "starter" for the starter set every new project gets.`,
     input_schema: { type: 'object', properties: { project_id: { type: 'string' }, template: { type: 'string' } }, required: ['project_id', 'template'] },
     run: (a) => {
       const n = needNode(a.project_id)
