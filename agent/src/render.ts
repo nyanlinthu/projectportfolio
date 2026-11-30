@@ -83,8 +83,17 @@ export async function renderView(args: Record<string, unknown>): Promise<{ png: 
     await page.evaluateOnNewDocument((kv: Record<string, string>) => { for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v) }, store)
     await page.goto(`${base}/?view=${encodeURIComponent(view)}${root === ROOT_ID ? '' : `#/${encodeURIComponent(root)}`}`, { waitUntil: 'networkidle0', timeout: 30_000 })
     // a picture, not an editor: hide the editing chrome (tool bars, the detail panel, search, lane bar)
-    await page.addStyleTag({ content: '.wb-tools-wrap,.wb-context,.wb-lanebar,.wb-detail,.wb-detail-scrim,.wb-search-results{display:none!important}' })
+    // (also: the view tabs, the plans side panel that would cover the first card, the fold/reset buttons, the add-a-card bar)
+    await page.addStyleTag({ content: '.wb-tools-wrap,.wb-context,.wb-lanebar,.wb-detail,.wb-detail-scrim,.wb-search-results,.wb-views,.wb-rail,.wb-rail-tab,.wb-tidy,.wb-vaddbar{display:none!important}' })
     await new Promise((r) => setTimeout(r, 900)) // the canvas fits itself to the window with a short animation
+    // a long board or timeline scrolls inside its panel: grow the picture until nothing is cut off (up to 3000px)
+    for (let i = 0; i < 2; i++) {
+      const extra = await page.evaluate(() => Math.max(0, ...Array.from(document.querySelectorAll<HTMLElement>('*')).filter((el) => { const o = getComputedStyle(el).overflowY; return (o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 4 }).map((el) => el.scrollHeight - el.clientHeight)))
+      const h = Math.min(3000, height + Math.ceil(extra) + 40)
+      if (!extra || h <= (i ? page.viewport()!.height : height)) break
+      await page.setViewport({ width, height: h, deviceScaleFactor: 2 })
+      await new Promise((r) => setTimeout(r, 700))
+    }
     const png = (await page.screenshot({ type: 'png', encoding: 'base64' })) as string
     return { png, view, root }
   } finally { await browser.close() }
