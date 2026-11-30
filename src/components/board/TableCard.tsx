@@ -5,6 +5,7 @@ import { COLUMN_TYPES, computeTable, hasOptions, isFormula, isTyped, newOption, 
 import { useBoardStore } from '@/store/useBoardStore'
 import { TableColumn, TableEl } from '@/types'
 import Shell from './ElementShell'
+import OrgChart from './OrgChart'
 import { PeerMark } from './Presence'
 import PropertyValue from './PropertyValue'
 
@@ -156,11 +157,12 @@ export default function TableCard({ el, selected, onSelect, onOpenRow }: TableCa
   return (
     <Shell el={el} selected={selected} className="wb-table" resize="both" onTap={() => onSelect(selected ? null : el.id)}>
       <div className="wb-table-head">
-        <span>Table</span>
+        <span>{el.chart === 'org' ? 'Org chart' : 'Table'}</span>
         <input value={el.title ?? ''} placeholder="Name this table" maxLength={60} aria-label="Table name"
           onPointerDown={stop} onChange={(e) => tableOps.setTitle(el.id, e.target.value)} />
         <span>{el.rows.length} row{el.rows.length === 1 ? '' : 's'}</span>
       </div>
+      {el.chart === 'org' && <div className="wb-table-chart" onPointerDown={stop}><OrgChart table={el} /></div>}
       <table onPointerDown={stop}>
         <thead>
           <tr>

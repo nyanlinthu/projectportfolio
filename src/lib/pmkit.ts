@@ -157,6 +157,12 @@ function column(spec: ColSpec): TableColumn {
   return spec.options ? { ...c, options: spec.options.map((o, i) => newOption(o, i)) } : c
 }
 
+/** A fresh table from a table template (columns, options, one empty row). Also used for org charts placed on a board. */
+export function templateTable(templateId: string): { title: string; columns: TableColumn[]; rows: ReturnType<typeof newRow>[] } | undefined {
+  const t = templateOf(templateId)
+  return t?.columns ? { title: t.title, columns: t.columns.map(column), rows: [newRow()] } : undefined
+}
+
 /** Add one plan to a project. Returns its id, or the existing one if the project already has it. */
 export function addPlan(projectId: string, templateId: string): string | undefined {
   const t = templateOf(templateId)
@@ -168,7 +174,7 @@ export function addPlan(projectId: string, templateId: string): string | undefin
   if (t.sections) return els.add({ ...base, kind: 'page', title: t.title, body: sectionsBody(t.sections) })
   const uid = (): string => Math.random().toString(36).slice(2, 10)
   if (t.checklist) return els.add({ ...base, kind: 'checklist', groups: t.checklist.map((g) => ({ id: uid(), title: g.title, items: g.items.map((text) => ({ id: uid(), text, done: false })) })) })
-  return els.add({ ...base, kind: 'table', title: t.title, columns: (t.columns ?? []).map(column), rows: [newRow()] })
+  return els.add({ ...base, kind: 'table', ...templateTable(t.id)! })
 }
 
 /** The starter plans every project starts with. */

@@ -62,7 +62,7 @@ function describeElement(e: BoardElement): Record<string, unknown> {
   if (e.kind === 'stroke') return { ...base, note: 'freehand ink' }
   if (e.kind === 'table') {
     const computed = computeTable(e)
-    return { ...base, title: e.title ?? '', columns: e.columns.map((c) => ({ name: c.name, type: c.type })),
+    return { ...base, title: e.title ?? '', ...(e.chart ? { chart: e.chart } : {}), columns: e.columns.map((c) => ({ name: c.name, type: c.type })),
       rows: e.rows.map((r, ri) => ({ row: ri + 1, values: Object.fromEntries(e.columns.map((c, ci) => [c.name || `col${ci + 1}`, display(computed[ri][ci])])),
         formulas: Object.fromEntries(e.columns.filter((c) => (r.cells[c.id] ?? '').startsWith('=')).map((c) => [c.name, r.cells[c.id]])), page_text: rowBody(r), links: (r.links ?? []).map((l) => l.title) })) }
   }

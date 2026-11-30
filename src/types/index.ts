@@ -119,7 +119,9 @@ export interface TableRow {
   updatedBy?: string
 }
 /** `kit` = which project-plan template this is (src/lib/pmkit.ts). Plans live in their project's Plans sheet, not on the canvas. */
-export interface TableEl extends ElementBase { kind: 'table'; title?: string; columns: TableColumn[]; rows: TableRow[]; kit?: string }
+export interface TableEl extends ElementBase { kind: 'table'; title?: string; columns: TableColumn[]; rows: TableRow[]; kit?: string
+  /** draw a chart from the rows above the table: 'org' = organization chart (OrgChart.tsx, lib/org.ts) */
+  chart?: 'org' }
 /** A standalone page on the board: a title, free writing, and @mentions that connect it to anything else. */
 export interface PageEl extends ElementBase { kind: 'page'; title: string; body: string; links?: PageLink[]; kit?: string }
 /** A link dropped on the board with @: points at anything in the search index by its key; tap it to go there. */

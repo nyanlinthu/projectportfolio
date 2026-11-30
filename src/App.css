@@ -1101,3 +1101,21 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 /* diagram picker above the toolbar (like the shapes row): icon + name */
 .wb-diagram-pick .wb-ctx-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 10px; font: 600 12px var(--sans); white-space: nowrap; }
 .wb-diagram-pick .wb-ctx-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* org chart placed on a board: the chart sits above its table */
+.wb-table-chart { margin: 6px 0 10px; max-width: 100%; }
+.wb-table-chart .wb-org { margin: 0; }
+
+/* plans of the open project, listed down the left of the board (PlanRail.tsx) */
+.wb-rail { position: absolute; left: 12px; top: 62px; z-index: 43; width: 220px; max-height: calc(100% - 190px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 6px 18px rgba(8,16,36,.45); }
+.wb-rail-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px; }
+.wb-rail ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.wb-rail li button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; background: none; border: 0; border-radius: 3px; color: var(--cream); font: 500 13px var(--sans); text-align: left; cursor: pointer; }
+.wb-rail li button svg { flex: none; color: #8AB4F8; }
+.wb-rail li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-rail li button:hover, .wb-rail li button:focus-visible { background: var(--panel-hi); outline: none; }
+.wb-rail-fold { width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 0; color: var(--gray); cursor: pointer; }
+.wb-rail-note { margin: 4px 8px; font-size: 12px; color: var(--gray); }
+.wb-rail-all { align-self: flex-start; margin: 4px 4px 0; padding: 4px; background: none; border: 0; color: var(--gold); font: 600 12px var(--sans); cursor: pointer; }
+.wb-rail-tab { position: absolute; left: 12px; top: 62px; z-index: 43; min-height: 34px; padding: 0 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; color: var(--gold); font: 600 12px var(--sans); cursor: pointer; box-shadow: 0 6px 18px rgba(8,16,36,.45); }
+@media (max-width: 640px) { .wb-rail { width: min(240px, calc(100% - 24px)); max-height: 50vh; } }

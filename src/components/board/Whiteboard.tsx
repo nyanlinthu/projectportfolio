@@ -31,8 +31,9 @@ import DragRectLayer, { ClientRect } from './DragRectLayer'
 import InlineEditor, { NEW_CARD_ID } from './InlineEditor'
 import { LinkProvider } from './LinkContext'
 import PlansSheet from './PlansSheet'
-import { addPlan, addStarterKit, isStarted, plansOf } from '@/lib/pmkit'
+import { addStarterKit, isStarted, plansOf, templateTable } from '@/lib/pmkit'
 import NodeSheet from './NodeSheet'
+import PlanRail from './PlanRail'
 import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/store/usePicked'
 import { PeerCursors, PeerMark, PresenceBar } from './Presence'
 import { NodeBoard, NodeTimeline } from './NodeViews'
@@ -46,10 +47,11 @@ import Toolbar from './Toolbar'
 /** a cylinder lying on its side */
 const PipeIcon = ((p: { size?: number }) => <Cylinder {...p} style={{ transform: 'rotate(90deg)' }} />) as unknown as typeof Square
 
-const DIAGRAMS: { id: DiagramType; label: string; hint: string; Icon: typeof Square }[] = [
+const DIAGRAMS: { id: DiagramType | 'org'; label: string; hint: string; Icon: typeof Square }[] = [
   { id: 'fishbone', label: 'Fishbone', hint: 'Causes of one problem', Icon: Fish },
   { id: 'loops', label: 'Causal loops', hint: 'What reinforces or balances what', Icon: RefreshCw },
   { id: 'flow', label: 'Flow map', hint: 'Stages and volumes, in 3D', Icon: Waypoints },
+  { id: 'org', label: 'Org chart', hint: 'Who reports to whom: fill the table, the chart draws itself', Icon: Network },
 ]
 const SHAPES: { id: ShapeKind; label: string; Icon: typeof Square }[] = [
   { id: 'rect', label: 'Step', Icon: Square },
@@ -276,7 +278,7 @@ export default function Whiteboard(): JSX.Element {
   }, [elements, visible, scopeId])
   const relations = useMemo(() => shownElements.filter((e): e is ConnectorEl => e.kind === 'connector'), [shownElements])
   const [shape, setShape] = useState<ShapeKind>('rect')
-  const [diagramType, setDiagramType] = useState<DiagramType>('fishbone')
+  const [diagramType, setDiagramType] = useState<DiagramType | 'org'>('fishbone')
   // Arrow tool: first tap picks where it starts, second tap where it points.
   const [connectFrom, setConnectFromState] = useState<string | null>(null)
   const connectFromRef = useRef<string | null>(null)
@@ -438,7 +440,8 @@ export default function Whiteboard(): JSX.Element {
     if (t === 'page') { const pid = els.add({ ...base, kind: 'page', x: cx - 100, y: cy - 30, title: '', body: '' }); setSelectedEl(pid); setTool('select'); setNamingPage(pid); return pid }
     if (t === 'table') { const id = els.add({ ...base, kind: 'table', x: cx - 200, y: cy - 20, ...starterTable() }); setSelectedEl(id); setTool('select'); return id }
     if (t === 'pool') { const id = els.add({ ...base, z: 0, kind: 'pool', x: cx - 380, y: cy - 20, dir: 'rows', w: 760, h: 420, title: '', lanes: [1, 2, 3].map((n) => ({ id: 'l' + Date.now().toString(36) + n, title: `Lane ${n}` })) }); setSelectedEl(id); setTool('select'); return id }
-    if (t === 'diagram') { const id = els.add({ ...base, kind: 'diagram', x: cx - 260, y: cy - 20, dw: 520, dh: 380, ...starterDiagram(diagramType) }); justPlaced.add(id); setSelectedEl(id); setTool('select'); return id }
+    if (t === 'diagram' && diagramType === 'org') { const id = els.add({ ...base, kind: 'table', x: cx - 260, y: cy - 20, chart: 'org', ...templateTable('orgchart')! }); setSelectedEl(id); setTool('select'); return id }
+    if (t === 'diagram' && diagramType !== 'org') { const id = els.add({ ...base, kind: 'diagram', x: cx - 260, y: cy - 20, dw: 520, dh: 380, ...starterDiagram(diagramType) }); justPlaced.add(id); setSelectedEl(id); setTool('select'); return id }
     if (t === 'kanban') { const id = els.add({ ...base, kind: 'kanban', x: cx - 160, y: cy - 20, cards: [] }); setSelectedEl(id); setTool('select'); return id }
   }
   /**
@@ -1038,14 +1041,9 @@ export default function Whiteboard(): JSX.Element {
       {SHAPES.map(({ id, label, Icon }) => <button key={id} title={label} aria-label={label} aria-pressed={shape === id} className={`wb-ctx-btn ${shape === id ? 'is-on' : ''}`} onClick={() => setShape(id)}><Icon size={18} /></button>)}
     </div>)
   else if (tool === 'diagram') {
-    // the org chart is a project plan (a table that draws its chart), so it opens in that project's Plans
-    let proj: BoardNode | undefined = nodes[focus.id]
-    while (proj && proj.kind !== 'project') proj = proj.parentId ? nodes[proj.parentId] : undefined
-    const openOrg = (): void => { if (!proj) return; const id = addPlan(proj.id, 'orgchart'); setTool('select'); setPlansFor({ id: proj.id, open: id }) }
     context.push(
       <div key="diagrams" className="wb-swatches wb-diagram-pick" role="group" aria-label="What kind of diagram?">
         {DIAGRAMS.map(({ id, label, hint, Icon }) => <button key={id} title={`${hint}. Then tap the board to place it`} aria-pressed={diagramType === id} className={`wb-ctx-btn ${diagramType === id ? 'is-on' : ''}`} onClick={() => setDiagramType(id)}><Icon size={18} /><span>{label}</span></button>)}
-        <button className="wb-ctx-btn" disabled={!proj || !editable} title={proj ? `Who reports to whom in ${proj.title}: opens its Organization chart plan` : 'Org charts belong to a project: open a project first'} onClick={openOrg}><Network size={18} /><span>Org chart</span></button>
       </div>)
   }
   else if (tool === 'draw') context.push(swatchRow(PEN_COLORS, penColor, setPenColor))
@@ -1229,6 +1227,9 @@ export default function Whiteboard(): JSX.Element {
               lateDays={board.r.lateDays[focus.id]} onClose={() => setDockOpen(false)}
               readOnly={!editable} canStatus={editable || (!!myUid && focus.assigneeUid === myUid)} members={cloud ? session.members : []} kids={board.kids} onSelect={onSelectInView} />
           : <button className="wb-dock-tab" onClick={() => setDockOpen(true)}>« Details</button>)}
+        {!accountOpen && !inboxOpen && !adminOpen && !page && focus.kind === 'project' && !plansFor && (
+          <PlanRail project={focus} elements={elements} onOpen={(id) => { select(null); setSelectedEl(null); setPlansFor({ id: focus.id, open: id }) }} onAll={() => onOpenPlans(focus.id)} />
+        )}
         {!accountOpen && !inboxOpen && !adminOpen && plansFor && nodes[plansFor.id] && (
           <PlansSheet key={`${plansFor.id}:${plansFor.open ?? ''}`} project={nodes[plansFor.id]} canEdit={editable} openId={plansFor.open}
             onOpenRow={(t, r) => { setPlansFor(null); onOpenRow(t, r) }} onClose={() => setPlansFor(null)} />
