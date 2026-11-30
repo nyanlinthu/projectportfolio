@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useCanvasDrag } from 'canvas-kit'
 import { BoardView, ChildMap, KIND_LABEL, nextChildSpot, todayYmd } from '@/lib/board'
 import { topZ } from '@/lib/stack'
@@ -393,7 +393,7 @@ function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row:
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
   }
   return (
-    <div ref={drag.ref} className={`wb-vbar ${selected ? 'is-selected' : ''} ${movable ? 'is-movable' : ''} ${row.own ? '' : 'is-derived'}`} style={{ ...drag.style, left, minWidth: width }} title={`Planned ${row.start} → ${row.end}`} {...drag.handlers}>
+    <div ref={drag.ref} data-bar={n.id} className={`wb-vbar ${selected ? 'is-selected' : ''} ${movable ? 'is-movable' : ''} ${row.own ? '' : 'is-derived'}`} style={{ ...drag.style, left, minWidth: width }} title={`Planned ${row.start} → ${row.end}`} {...drag.handlers}>
       {/* the label slides along its bar so a long bar that starts off-screen still says what it is */}
       <div className="wb-vbar-in">
         <b>{n.title}</b>
@@ -444,11 +444,13 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const dated = rows.filter((r) => r.start && r.end)
   const acts = rows.map((r) => actualSpan(r.node.id, nodes, board.kids))
   const actDays = [...acts.flatMap((a) => [a.start, a.end]), ...rows.flatMap((r) => [r.node.baseStart, r.node.baseEnd])].filter(Boolean).map((d) => dayOf(d as string))
-  // three months of the past stay in view, so what already happened can be read and re-planned
-  const first = Math.min(today - 91, ...dated.map((r) => dayOf(r.start as string)), ...actDays) - 5
+  // a year of the past stays scrollable, so what already happened can be read and re-planned
+  const first = Math.min(today - 365, ...dated.map((r) => dayOf(r.start as string)), ...actDays) - 5
   const last = Math.max(today, ...dated.map((r) => dayOf(r.end as string)), ...actDays) + 12
   const days = last - first
-  const dayW = Math.max(3, Math.min(26, 1100 / days))
+  // scale from the plan itself (plus a month back), so the extra past only adds scroll room, never squeezes the bars
+  const span = last - Math.min(today - 30, ...dated.map((r) => dayOf(r.start as string)))
+  const dayW = Math.max(3, Math.min(26, 1100 / span))
   // room after the last day for the label of a short bar that ends there, so nothing spills out of the panel
   const W = Math.round(days * dayW) + 260
   const phone = window.innerWidth < 640
@@ -491,16 +493,27 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   let rowCount = 0
   for (const r of rows) { yOf.set(r.node.id, rowCount * ROW_H + ROW_H / 2 - 4); rowCount += adding === r.node.id ? 2 : 1 }
   const byId = new Map(rows.map((r) => [r.node.id, r]))
+  // a bar is drawn at least as wide as its label, so its visible end can lie past its last day: measure the real edges
+  const [edges, setEdges] = useState<Record<string, [number, number]>>({})
+  useLayoutEffect(() => {
+    const sc = scroll.scroller.current
+    if (!sc) return
+    const next: Record<string, [number, number]> = {}
+    sc.querySelectorAll<HTMLElement>('[data-bar]').forEach((b) => { next[b.dataset.bar as string] = [b.offsetLeft, b.offsetLeft + b.offsetWidth] })
+    if (JSON.stringify(next) !== JSON.stringify(edges)) setEdges(next)
+  })
   const links: { key: string; from: string; to: string; d: string; bad: boolean }[] = []
   for (const r of rows) for (const pid of r.node.after ?? []) {
     const p = byId.get(pid)
     if (!p?.end || !r.start) continue
-    const x1 = (dayOf(p.end) - first + 1) * dayW, y1 = yOf.get(pid) as number
-    const x2 = (dayOf(r.start) - first) * dayW, y2 = yOf.get(r.node.id) as number
-    const mid = y1 < y2 ? y2 - ROW_H / 2 + 2 : y2 + ROW_H / 2 - 2
-    const d = x2 - 6 >= x1 + 6
-      ? `M${x1} ${y1} H${x1 + 6} V${y2} H${x2}`
-      : `M${x1} ${y1} H${x1 + 6} V${mid} H${x2 - 8} V${y2} H${x2}`
+    // end of the bar that must finish → start of the bar that waits; out to the right, in from the left
+    const x1 = edges[pid]?.[1] ?? (dayOf(p.end) - first + 1) * dayW, y1 = yOf.get(pid) as number
+    const x2 = edges[r.node.id]?.[0] ?? (dayOf(r.start) - first) * dayW, y2 = yOf.get(r.node.id) as number
+    const G = 12, down = y2 > y1 ? 1 : -1
+    const gap = y2 - down * (ROW_H / 2) // the gutter between the two rows, just before the waiting row
+    const d = x2 - G >= x1 + G
+      ? `M${x1} ${y1} H${x2 - G} V${y2} H${x2 - 2}`
+      : `M${x1} ${y1} H${x1 + G} V${gap} H${x2 - G} V${y2} H${x2 - 2}`
     links.push({ key: `${pid}>${r.node.id}`, from: pid, to: r.node.id, d, bad: r.start <= p.end })
   }
 

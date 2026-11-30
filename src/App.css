@@ -476,7 +476,7 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-vbar { top: 3px; height: 26px; }
 .wb-vtime-grid { position: relative; }
 .wb-vlinks { position: absolute; z-index: 2; pointer-events: none; overflow: visible; }
-.wb-vlink path { fill: none; stroke: rgba(245,239,226,.45); stroke-width: 1.4; }
+.wb-vlink path { fill: none; stroke: rgba(245,239,226,.6); stroke-width: 1.6; stroke-linejoin: round; }
 .wb-vlink.is-bad path { stroke: #E8796C; }
 .wb-vlink path.wb-vlink-hit { stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: pointer; }
 .wb-vlink:hover path:not(.wb-vlink-hit) { stroke: var(--gold); stroke-width: 2; }
