@@ -73,10 +73,10 @@ export const TEMPLATES: Template[] = [
     columns: [{ name: 'Issue', type: 'text' }, { name: 'Raised', type: 'date' }, { name: 'Priority', type: 'select', options: HML },
       { name: 'Owner', type: 'person' }, { name: 'Status', type: 'status', options: ['Open', 'In progress', 'Resolved'] },
       { name: 'Resolution', type: 'text' }, { name: 'Affects', type: 'link' }] },
-  { id: 'requirements', title: 'Requirements traceability', area: 'Scope', domain: 'Delivery',
+  { id: 'requirements', title: 'Requirements traceability', area: 'Scope', domain: 'Delivery', starter: true,
     hint: 'Each requirement, who asked for it, how it is accepted, and the work that delivers it.',
     columns: [{ name: 'Requirement', type: 'text' }, { name: 'Priority', type: 'select', options: ['Must', 'Should', 'Could', "Won't"] },
-      { name: 'Asked by', type: 'link' }, { name: 'Acceptance criteria', type: 'text' }, { name: 'Delivered by', type: 'link' }, { name: 'Verified', type: 'checkbox' }] },
+      { name: 'Asked by', type: 'link' }, { name: 'Acceptance criteria', type: 'text' }, { name: 'Delivered by', type: 'link' }, { name: 'Verified by', type: 'text' }, { name: 'Verified', type: 'checkbox' }] },
   { id: 'raci', title: 'RACI matrix', area: 'Resource', domain: 'Team',
     hint: 'For each deliverable: who does it, who answers for it, who is asked, who is told.',
     columns: [{ name: 'Deliverable / activity', type: 'text' }, { name: 'Responsible', type: 'person' }, { name: 'Accountable', type: 'person' },
@@ -165,5 +165,5 @@ export function addPlan(projectId: string, templateId: string): string | undefin
   return els.add({ ...base, kind: 'table', title: t.title, columns: (t.columns ?? []).map(column), rows: [newRow()] })
 }
 
-/** The five every project starts with. */
+/** The starter plans every project starts with. */
 export function addStarterKit(projectId: string): void { for (const t of STARTER) addPlan(projectId, t.id) }

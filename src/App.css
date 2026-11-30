@@ -687,6 +687,18 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-link-pick .wb-mention-list { position: absolute; left: 0; top: 100%; z-index: 20; min-width: 260px; }
 .wb-plans-doc .wb-link-pick .wb-mention-list { position: static; margin-top: 4px; } /* the sheet scrolls the table sideways, which would clip a floating list */
 /* risk matrix on the risk register (probability × impact) */
+.wb-trace { margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.wb-trace-cap { margin: 0; font-size: 13px; opacity: .9; }
+.wb-trace-cap .is-bad, .wb-trace-cap.is-warn .is-bad { color: #E06B5E; }
+.wb-trace-cap .is-warn, .wb-trace-cap.is-warn { color: #D9822B; }
+.wb-trace-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wb-trace-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; align-items: center; gap: 10px; font-size: 13px; }
+.wb-trace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-trace-name small { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .6; margin-right: 6px; }
+.wb-trace-bar { height: 6px; border-radius: 3px; background: rgba(245,239,226,.12); overflow: hidden; }
+.wb-trace-bar i { display: block; height: 100%; }
+.wb-trace-flag { font-size: 12px; white-space: nowrap; }
+@media (max-width: 480px) { .wb-trace-list li { grid-template-columns: minmax(0, 1fr) 60px; } .wb-trace-flag { grid-column: 1 / -1; margin-top: -4px; } }
 .wb-riskmx { margin: 0; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .wb-riskmx-grid { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 0 0 16px 18px; }
 .wb-riskmx-row { display: flex; gap: 3px; }

@@ -46,9 +46,7 @@ export const defaultOptions = (t: ColumnType): ColumnOption[] | undefined =>
     : hasOptions(t) ? [] : undefined
 export const splitMulti = (raw: string | undefined): string[] => (raw ?? '').split(',').map((x) => x.trim()).filter(Boolean)
 export const joinMulti = (values: string[]): string => [...new Set(values)].join(', ')
-/** A link cell: search keys of what it points at, space-separated (keys never contain spaces). */
-export const splitLinks = (raw: string | undefined): string[] => (raw ?? '').split(/\s+/).filter(Boolean)
-export const joinLinks = (keys: string[]): string => [...new Set(keys)].join(' ')
+export { joinLinks, splitLinks } from '@/lib/links'
 
 export const fmtTime = (ms: number | undefined): string =>
   ms ? new Date(ms).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''

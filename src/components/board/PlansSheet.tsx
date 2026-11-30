@@ -3,6 +3,9 @@ import { useMemo, useState } from 'react'
 import { ChecklistEditor } from 'canvas-kit'
 import { addPlan, addStarterKit, isStarted, Plan, plansOf, STARTER, templateOf, TEMPLATES } from '@/lib/pmkit'
 import { useElementStore } from '@/store/useElementStore'
+import { useBoardStore } from '@/store/useBoardStore'
+import { deriveBoard } from '@/lib/board'
+import { traceRequirements, TraceFlag } from '@/lib/trace'
 import { BoardNode } from '@/types'
 import { AutosizeTextarea } from 'canvas-kit'
 import TableCard from './TableCard'
@@ -46,7 +49,7 @@ export default function PlansSheet({ project, canEdit, openId, onOpenRow, onClos
           <button className="wb-x" onClick={onClose} aria-label="Close plans">✕</button>
         </header>
 
-        {doc ? <PlanDoc doc={doc} canEdit={canEdit} onOpenRow={onOpenRow} onTitle={(title) => update(doc.id, { title })} onBody={(body) => update(doc.id, { body })}
+        {doc ? <PlanDoc doc={doc} projectId={project.id} canEdit={canEdit} onOpenRow={onOpenRow} onTitle={(title) => update(doc.id, { title })} onBody={(body) => update(doc.id, { body })}
           onGroups={(groups) => update(doc.id, { groups })} /> : (
           <div className="wb-plans-body">
             {plans.length === 0 && (
@@ -94,7 +97,7 @@ export default function PlansSheet({ project, canEdit, openId, onOpenRow, onClos
   )
 }
 
-function PlanDoc({ doc, canEdit, onOpenRow, onTitle, onBody, onGroups }: { doc: Plan; canEdit: boolean; onOpenRow: PlansSheetProps['onOpenRow']; onTitle: (t: string) => void; onBody: (b: string) => void; onGroups: (g: Extract<Plan, { kind: 'checklist' }>['groups']) => void }): JSX.Element {
+function PlanDoc({ doc, projectId, canEdit, onOpenRow, onTitle, onBody, onGroups }: { doc: Plan; projectId: string; canEdit: boolean; onOpenRow: PlansSheetProps['onOpenRow']; onTitle: (t: string) => void; onBody: (b: string) => void; onGroups: (g: Extract<Plan, { kind: 'checklist' }>['groups']) => void }): JSX.Element {
   const t = templateOf(doc.kit)
   if (doc.kind === 'checklist') {
     const items = doc.groups.flatMap((g) => g.items)
@@ -110,6 +113,7 @@ function PlanDoc({ doc, canEdit, onOpenRow, onTitle, onBody, onGroups }: { doc: 
       <div className="wb-plans-body wb-plans-doc">
         {t?.hint && <p className="wb-plans-hint">{t.hint}</p>}
         {doc.kit === 'risks' && <RiskMatrix table={doc} />}
+        {doc.kit === 'requirements' && <TraceCoverage table={doc} projectId={projectId} />}
         <TableCard el={doc} selected onSelect={() => undefined} onOpenRow={onOpenRow} />
       </div>
     )
@@ -148,6 +152,44 @@ function RiskMatrix({ table }: { table: Extract<Plan, { kind: 'table' }> }): JSX
         <span className="wb-riskmx-x">Impact</span>
       </div>
       <figcaption>Open risks by probability and impact. Work the top-right first.{unrated ? ` ${unrated} not rated yet.` : ''}</figcaption>
+    </figure>
+  )
+}
+
+const FLAG: Record<TraceFlag, { label: string; color: string }> = {
+  'no-work': { label: 'No work linked', color: '#C0392B' },
+  'in-progress': { label: 'In progress', color: '#C9A64B' },
+  'ready-to-verify': { label: 'Built, verify it', color: '#7FB3D5' },
+  verified: { label: 'Verified', color: '#92A524' },
+  'verified-early': { label: 'Ticked before work is done', color: '#D9822B' },
+}
+
+/**
+ * The traceability check, read live from the register and the card tree (lib/trace.ts): how far each requirement's
+ * linked work has got, Musts nothing delivers, and tasks no requirement asks for.
+ */
+function TraceCoverage({ table, projectId }: { table: Extract<Plan, { kind: 'table' }>; projectId: string }): JSX.Element | null {
+  const nodes = useBoardStore((s) => s.nodes)
+  const t = useMemo(() => { const { view } = deriveBoard(nodes); return traceRequirements(table, projectId, nodes, (n) => view(n).pct) }, [table, projectId, nodes])
+  if (!t.rows.length) return <p className="wb-trace-cap">Write a requirement, then link the card that delivers it in <b>Delivered by</b>. Coverage shows here.</p>
+  const verified = t.rows.filter((r) => r.flag === 'verified').length
+  return (
+    <figure className="wb-trace" aria-label="Requirements coverage">
+      <figcaption className="wb-trace-cap">
+        <b>{verified}/{t.rows.length} verified</b>
+        {t.mustGaps > 0 && <span className="is-bad"> · {t.mustGaps} Must{t.mustGaps > 1 ? 's' : ''} with no work</span>}
+        {t.untraced.length > 0 && <span className="is-warn" title={t.untraced.map((n) => n.title).join(', ')}> · {t.untraced.length} task{t.untraced.length > 1 ? 's' : ''} no requirement asks for</span>}
+      </figcaption>
+      <ul className="wb-trace-list">
+        {t.rows.map((r) => (
+          <li key={r.rowId}>
+            <span className="wb-trace-name">{r.priority && <small>{r.priority}</small>}{r.title}</span>
+            <span className="wb-trace-bar" aria-label={`${r.pct}% of linked work done`}><i style={{ width: `${r.pct}%`, background: FLAG[r.flag].color }} /></span>
+            <span className="wb-trace-flag" style={{ color: FLAG[r.flag].color }}>{FLAG[r.flag].label}</span>
+          </li>
+        ))}
+      </ul>
+      {t.untraced.length > 0 && <p className="wb-trace-cap is-warn">Untraced: {t.untraced.slice(0, 6).map((n) => n.title).join(' · ')}{t.untraced.length > 6 ? ` +${t.untraced.length - 6}` : ''}</p>}
     </figure>
   )
 }
