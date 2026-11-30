@@ -11,7 +11,7 @@ import { computeTable, newRow, rowBody, tableOps } from '@/lib/table'
 import { ROOT_ID, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
-import { pageAnc } from '@/lib/scope'
+import { pageAnc, resolvePage } from '@/lib/scope'
 import { sendMention } from '@/services/inbox'
 import { BoardElement, BoardNode, DiagramEl, Priority, Status } from '@/types'
 
@@ -91,9 +91,24 @@ const diagramData = (v: unknown): Partial<DiagramEl> => {
 }
 
 /** A clear spot for something new on a card's board: right of every card under it and every element already there. */
-function clearSpot(n: BoardNode): { x: number; y: number } {
+/**
+ * A board to put things on: a work item (card id), or a page / expanded plan / table row (its page key, as
+ * `get_item` and `search` show it). Pages and plans have their document at the top-left of their own board, so
+ * new things go to the right of it.
+ */
+interface Board { id: string; x: number; y: number; doc: number }
+const needBoard = (id: unknown): Board => {
+  const key = str(id, 'on_board_of')
+  const n = nodes()[key]
+  if (n) return { id: n.id, x: n.x, y: n.y, doc: 0 }
+  const pg = resolvePage(key, elements())
+  if (!pg) throw new Error(`No work item, page or plan with id ${key}`)
+  return { id: key, x: 0, y: 0, doc: pg.kind === 'plan' ? 1100 : 680 }
+}
+
+function clearSpot(n: Board | BoardNode): { x: number; y: number } {
   const kids = deriveBoard(nodes()).kids
-  let right = n.x + 260
+  let right = n.x + Math.max(260, 'doc' in n ? n.doc : 0)
   const walk = (id: string): void => { for (const k of kids.get(id) ?? []) { right = Math.max(right, k.x + 260); walk(k.id) } }
   walk(n.id)
   for (const e of elements()) if (e.scopeId === n.id && e.kind !== 'connector') right = Math.max(right, e.x + ('w' in e && typeof e.w === 'number' ? e.w : 260))
@@ -191,32 +206,32 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'add_note',
-    description: 'Put a text label or a sticky note on a work item\'s board.',
-    input_schema: { type: 'object', properties: { on_board_of: { type: 'string', description: 'Work item id.' }, text: { type: 'string' }, kind: { type: 'string', enum: ['text', 'sticky'] } }, required: ['on_board_of', 'text'] },
+    description: 'Put a text label or a sticky note on a board: a work item\'s, or a page\'s / expanded plan\'s (its page key).',
+    input_schema: { type: 'object', properties: { on_board_of: { type: 'string', description: 'Work item id, or a page key: a page or plan element id, or tableId:rowId.' }, text: { type: 'string' }, kind: { type: 'string', enum: ['text', 'sticky'] } }, required: ['on_board_of', 'text'] },
     run: (a) => {
-      const n = needNode(a.on_board_of)
+      const n = needBoard(a.on_board_of)
       const mine = elements().filter((e) => e.scopeId === n.id && (e.kind === 'text' || e.kind === 'sticky')).length
-      const at = { scopeId: n.id, z: topZ(), x: n.x + 230, y: n.y + mine * 140, text: str(a.text, 'text') }
+      const at = { scopeId: n.id, z: topZ(), x: n.x + Math.max(230, n.doc + 80), y: n.y + mine * 140, text: str(a.text, 'text') }
       const id = a.kind === 'text' ? useElementStore.getState().add({ ...at, kind: 'text' }) : useElementStore.getState().add({ ...at, kind: 'sticky', color: '#E8C96A' })
       return { id }
     },
   },
   {
     name: 'add_page',
-    description: 'Create a standalone page (title + text) on a work item\'s board.',
+    description: 'Create a standalone page (title + text) on a board: a work item\'s, or a page\'s / expanded plan\'s (its page key).',
     input_schema: { type: 'object', properties: { on_board_of: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } }, required: ['on_board_of', 'title'] },
     run: (a) => {
-      const n = needNode(a.on_board_of)
-      return { id: useElementStore.getState().add({ kind: 'page', scopeId: n.id, z: topZ(), x: n.x + 230, y: n.y - 120, title: str(a.title, 'title'), body: optStr(a.text) ?? '' }) }
+      const n = needBoard(a.on_board_of)
+      return { id: useElementStore.getState().add({ kind: 'page', scopeId: n.id, z: topZ(), x: n.x + Math.max(230, n.doc + 80), y: n.doc ? n.y : n.y - 120, title: str(a.title, 'title'), body: optStr(a.text) ?? '' }) }
     },
   },
   {
     name: 'add_diagram',
-    description: `Put a diagram on a work item's board: "fishbone" (causes of one effect), "loops" (causal loop diagram; reinforcing/balancing loops are found automatically) or "flow" (a 3D flow map of stages and pipes, pipe width = volume, each stage with aspects linking to plans/pages). ${DIAGRAM_DATA}`,
+    description: `Put a diagram on a board (a work item id, or a page / plan key — a plan's element id opens as its own board): "fishbone" (causes of one effect), "loops" (causal loop diagram; reinforcing/balancing loops are found automatically) or "flow" (a 3D flow map of stages and pipes, pipe width = volume, each stage with aspects linking to plans/pages). ${DIAGRAM_DATA}`,
     input_schema: { type: 'object', properties: { on_board_of: { type: 'string' }, type: { type: 'string', enum: ['fishbone', 'loops', 'flow'] }, title: { type: 'string' }, data: { type: 'object' },
       x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['on_board_of', 'type', 'title'] },
     run: (a) => {
-      const n = needNode(a.on_board_of), type = str(a.type, 'type') as DiagramEl['type']
+      const n = needBoard(a.on_board_of), type = str(a.type, 'type') as DiagramEl['type']
       const data = diagramData(a.data), bad = diagramProblems({ type, ...data })
       if (bad.length) throw new Error(`Diagram data: ${bad.join('; ')}`)
       const at = typeof a.x === 'number' && typeof a.y === 'number' ? { x: a.x, y: a.y } : clearSpot(n)
@@ -329,10 +344,10 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'add_checklist',
-    description: 'Put a checklist (a titled tick list) on a work item\'s board.',
-    input_schema: { type: 'object', properties: { on_board_of: { type: 'string', description: 'Work item id.' }, title: { type: 'string' }, items: { type: 'array', items: { type: 'string' } } }, required: ['on_board_of'] },
+    description: 'Put a checklist (a titled tick list) on a board: a work item\'s, or a page\'s / expanded plan\'s (its page key).',
+    input_schema: { type: 'object', properties: { on_board_of: { type: 'string', description: 'Work item id, or a page key: a page or plan element id, or tableId:rowId.' }, title: { type: 'string' }, items: { type: 'array', items: { type: 'string' } } }, required: ['on_board_of'] },
     run: (a) => {
-      const n = needNode(a.on_board_of)
+      const n = needBoard(a.on_board_of)
       const items = (Array.isArray(a.items) ? a.items : []).map((t) => ({ id: uid('i'), text: String(t), done: false }))
       const at = clearSpot(n)
       return { id: useElementStore.getState().add({ kind: 'checklist', scopeId: n.id, z: topZ(), x: at.x, y: at.y, groups: [{ id: uid('g'), title: optStr(a.title) ?? '', items }] }) }
@@ -403,7 +418,7 @@ const TOOLS: Tool[] = [
       connect: { type: 'boolean', description: 'Join consecutive steps with arrows (default true).' },
     }, required: ['on_board_of', 'lanes', 'steps'] },
     run: (a) => {
-      const n = needNode(a.on_board_of)
+      const n = needBoard(a.on_board_of)
       const lanes = (Array.isArray(a.lanes) ? a.lanes : []).map(String)
       const steps = (Array.isArray(a.steps) ? a.steps : []) as { lane: string; text: string; shape?: string }[]
       if (!lanes.length) throw new Error('Give at least one lane')

@@ -59,15 +59,18 @@ export function pageAnc(key: string, nodes: Record<string, BoardNode>, elements:
 /**
  * Elements whose scope still exists. Deleting a card, a page or a row takes everything on its board with it,
  * including pages nested further down, so this repeats until nothing more falls away.
+ *
+ * Every element counts as a possible host, whatever its kind: a client must never drop (and so delete on the
+ * server) things sitting on a kind of board it does not know about. That happened once: plan boards were new, and
+ * a tab running the older code pruned everything placed on them.
  */
 export function withLiveScopes(liveNodes: Set<string>, elements: BoardElement[]): BoardElement[] {
   let keep = elements
   for (;;) {
     const scopes = new Set(liveNodes)
     for (const e of keep) {
-      if (e.kind === 'page') scopes.add(e.id)
-      else if (e.kind === 'table') { for (const r of e.rows) scopes.add(rowKey(e.id, r.id)); if (e.kit) scopes.add(e.id) }
-      else if (e.kind === 'checklist' && e.kit) scopes.add(e.id)
+      scopes.add(e.id)
+      if (e.kind === 'table') for (const r of e.rows) scopes.add(rowKey(e.id, r.id))
       else if (e.kind === 'kanban') for (const c of e.cards ?? []) scopes.add(rowKey(e.id, c.id))
     }
     const next = keep.filter((e) => scopes.has(e.scopeId))
