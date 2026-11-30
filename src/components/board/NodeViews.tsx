@@ -242,12 +242,12 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
               <em>{inGroup.length} milestone{inGroup.length === 1 ? '' : 's'} · {inGroup.reduce((n, x) => n + x.tasks.length, 0)} tasks</em>
             </button>
           ),
-          !(group && folded.has(group)) && (
-        <section key={l.id} className={`wb-vlane ${group ? 'is-grouped' : ''}`}>
+          <Fold key={l.id} open={!(group && folded.has(group))}>
+        <section className={`wb-vlane ${group ? 'is-grouped' : ''}`}>
           <button className="wb-vlane-head" onClick={() => toggle(l.id)} aria-expanded={!folded.has(l.id)}>
             <i>{folded.has(l.id) ? '▸' : '▾'}</i><b>{l.title}</b>{l.context && !group && <span>{l.context}</span>}<em>{l.tasks.length}</em>
           </button>
-          {!folded.has(l.id) && (by === 'project' && (axis.id === 'status' || prioMs) && nodes[l.id]
+          <Fold open={!folded.has(l.id)}>{(by === 'project' && (axis.id === 'status' || prioMs) && nodes[l.id]
             // a project's tasks are sub-grouped by milestone, each with its own row of columns (by priority the
             // project's tasks stay together: what to do first is decided across the whole project)
             ? boardLanes(nodes[l.id], nodes, board.kids, 'milestone').map((m) => (
@@ -256,12 +256,12 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
                   <i>{folded.has(m.id) ? '▸' : '▾'}</i><b>{m.title}</b>
                   <em>{columns.map((c) => count(m.tasks, c)).join(' · ')}</em>
                 </button>
-                {!folded.has(m.id) && cells(m, 'milestone')}
+                <Fold open={!folded.has(m.id)}>{cells(m, 'milestone')}</Fold>
               </div>
             ))
-            : cells(l, by))}
+            : cells(l, by))}</Fold>
         </section>
-          ),
+          </Fold>,
         ]
       })}
       </div>
@@ -612,3 +612,8 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
 }
 function readNum(k: string): number | null { try { const v = Number(localStorage.getItem(k)); return v > 0 ? v : null } catch { return null } }
 function writeNum(k: string, v: number | null): void { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k) } catch { /* private mode */ } }
+
+/** Folds its content open/closed smoothly (height animates via grid rows 0fr ↔ 1fr; content stays mounted). */
+function Fold({ open, children }: { open: boolean; children: React.ReactNode }): JSX.Element {
+  return <div className={`wb-fold ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-fold-in">{children}</div></div>
+}
