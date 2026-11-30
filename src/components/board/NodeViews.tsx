@@ -456,6 +456,8 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const phone = window.innerWidth < 640
   // the name column and the panel itself can be dragged wider/taller; remembered on this device
   const [nameW, setNameW] = useState<number | null>(() => readNum('fb.tl.nameW'))
+  const [wrap, setWrap] = useState(() => readNum('fb.tl.wrap') === 1)
+  const toggleWrap = (): void => { setWrap(!wrap); writeNum('fb.tl.wrap', wrap ? null : 1) }
   const [size, setSize] = useState<{ w: number; h: number } | null>(() => { const w = readNum('fb.tl.w'), h = readNum('fb.tl.h'); return w && h ? { w, h } : null })
   const NAME_W = nameW ?? (phone ? 124 : 230)
   const win = useWindowSize()
@@ -532,8 +534,8 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
         <span className="wb-vlegend"><i className="is-plan" />Planned <i className="is-act" />Actual{hasBase && <><i className="is-base" />Baseline</>}</span>
         {canEdit && <button className={`wb-vbase ${armBase ? 'is-armed' : ''}`} onClick={saveBaseline}
           title="Keep today's plan to compare against when dates move">{armBase ? 'Tap again to replace the baseline' : hasBase ? 'Re-save baseline' : 'Save baseline'}</button>}</div>
-      <div ref={scroll.scroller} className="wb-vtime-grid" style={{ maxHeight: gridH, gridTemplateColumns: `${NAME_W}px ${W}px`, ['--name-w' as string]: `${NAME_W}px` }} onPointerDown={scroll.onPointerDown}>
-        <div className="wb-vtime-corner">Name<i className="wb-vtime-namegrip" onPointerDown={resizeName} onDoubleClick={() => { setNameW(null); writeNum('fb.tl.nameW', null) }} title="Drag to widen the names (double-click resets)" /></div>
+      <div ref={scroll.scroller} className={`wb-vtime-grid ${wrap ? 'is-wrap' : ''}`} style={{ maxHeight: gridH, gridTemplateColumns: `${NAME_W}px ${W}px`, ['--name-w' as string]: `${NAME_W}px` }} onPointerDown={scroll.onPointerDown}>
+        <div className="wb-vtime-corner">Name<button className={`wb-vtime-wrap ${wrap ? 'is-on' : ''}`} onClick={toggleWrap} title="Wrap long names onto two lines">Wrap</button><i className="wb-vtime-namegrip" onPointerDown={resizeName} onDoubleClick={() => { setNameW(null); writeNum('fb.tl.nameW', null) }} title="Drag to widen the names (double-click resets)" /></div>
         <div className="wb-vtime-months" style={{ height: HEAD }}>
           {years.map((y) => <b key={y.y} className={`wb-vtime-year ${y.y === thisYear ? 'is-now' : ''}`} style={{ left: y.x, width: y.w }}><em>{y.y}</em></b>)}
           {months.map((m) => <span key={m.x} style={{ left: m.x }}>{m.label}</span>)}
@@ -560,7 +562,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
           const out = [
             <div key={`${r.node.id}-n`} className={`wb-vtime-name ${sel ? 'is-selected' : ''}`} style={{ paddingLeft: 10 + r.depth * 16, height: ROW_H }}>
               <button className="wb-vtime-fold" onClick={() => r.expandable && toggle(r.node.id)} aria-label={r.expandable ? (open.has(r.node.id) ? 'Fold' : 'Unfold') : undefined} tabIndex={r.expandable ? 0 : -1}>{r.expandable ? (open.has(r.node.id) ? '▾' : '▸') : ''}</button>
-              <button className="wb-vtime-title" onClick={() => onSelect(r.node.id)}><span>{r.node.title || 'Untitled'}</span></button>
+              <button className="wb-vtime-title" title={r.node.title} onClick={() => onSelect(r.node.id)}><span>{r.node.title || 'Untitled'}</span></button>
               {canAdd && <button className="wb-vtime-plus" onClick={() => { setAdding(r.node.id); setDraft(''); setOpen((s) => new Set(s).add(r.node.id)) }} aria-label={`Add under ${r.node.title}`} title="Add under this">+</button>}
             </div>,
             <div key={`${r.node.id}-b`} data-row={r.node.id} className="wb-vtime-lane" style={{ height: ROW_H, backgroundSize: `${Math.max(dayW * 7, 20)}px 100%` }}>
