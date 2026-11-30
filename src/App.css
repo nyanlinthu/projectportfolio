@@ -1034,7 +1034,7 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-flow svg { width: 100%; height: auto; display: block; }
 .wb-flow.is-live svg { height: min(62vh, 620px); touch-action: none; cursor: grab; background: radial-gradient(ellipse at 50% 40%, rgba(127,179,213,.07), transparent 70%); border-radius: 3px; }
 .wb-flow.is-live svg:active { cursor: grabbing; }
-.wb-flow-pipe { stroke-linecap: round; opacity: .5; } .wb-flow-pipe.is-dim { opacity: .12; }
+.wb-flow-pipe { stroke-linecap: round; opacity: .5; pointer-events: none; } .wb-flow-pipe.is-dim { opacity: .12; }
 .wb-flow-stage { cursor: pointer; } .wb-flow-stage circle { stroke: var(--cream); stroke-width: 1.5; }
 .wb-flow-stage text { fill: var(--cream); font: 600 12px var(--sans); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .wb-flow-stage .wb-flow-sub { fill: var(--gray); font: 10px var(--mono); }
@@ -1083,6 +1083,7 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
   .wb-diagram-peek .wb-fish { display: none; }
   .wb-diagram-peek .wb-fish-outline { display: block; }
   .wb-diagram-choose { grid-template-columns: 1fr; }
+  .wb-diagram-peek .wb-peek-title { font-size: 20px; }
   .wb-flow.is-live svg { height: 52vh; }
   .wb-flow-detail { position: static; width: auto; max-height: none; margin-top: 8px; }
 }

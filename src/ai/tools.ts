@@ -57,7 +57,7 @@ function describeNode(n: BoardNode, board = deriveBoard(nodes())): Record<string
   }
 }
 function describeElement(e: BoardElement): Record<string, unknown> {
-  const base = { id: e.id, kind: e.kind, on_board_of: e.scopeId }
+  const base = { id: e.id, kind: e.kind, on_board_of: e.scopeId, x: e.x, y: e.y, ...(e.dw ? { width: e.dw } : {}), ...(e.dh ? { height: e.dh } : {}) }
   if (e.kind === 'image') return { ...base, width: e.w, height: e.h } // pixels are never sent to the agent
   if (e.kind === 'stroke') return { ...base, note: 'freehand ink' }
   if (e.kind === 'table') {

@@ -41,7 +41,9 @@ function DiagramPeek({ el, fresh, onClose }: { el: DiagramEl; fresh: boolean; on
   useEscape(onClose)
   const set = (patch: Partial<DiagramEl>): void => update(el.id, patch)
   return (
-    <div className="wb-peek-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    // React events bubble out of a portal to the card's own handlers (drag, tap): stop them at the overlay
+    <div className="wb-peek-back" onPointerDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose() }}
+      onPointerMove={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <section className="wb-peek wb-diagram-peek" role="dialog" aria-label={el.title || DIAGRAM_LABEL[el.type]}>
         <header className="wb-diagram-head">
           <span className="wb-kicker"><span>{DIAGRAM_LABEL[el.type]}</span></span>
@@ -97,7 +99,7 @@ function Fishbone({ el, interactive }: { el: DiagramEl; interactive?: boolean })
               <text x={xEnd} y={up ? yEnd - 12 : yEnd + 24} textAnchor="middle" className="wb-fish-name">{clip(b.name, 22)}</text>
               {b.causes.slice(0, 5).map((c, j) => {
                 const f = (j + 1) / (Math.min(5, b.causes.length) + 1), px = bx + (xEnd - bx) * f, py = spine + (yEnd - spine) * f
-                return <g key={c.id}><line x1={px} y1={py} x2={px + 40} y2={py} className="wb-fish-tick" /><text x={px + 44} y={py + 4} className="wb-fish-cause">{clip(c.text, 24)}</text></g>
+                return <g key={c.id}><line x1={px} y1={py} x2={px + 40} y2={py} className="wb-fish-tick" /><text x={px + 44} y={py + 4} className="wb-fish-cause">{clip(c.text, 30)}</text></g>
               })}
               {b.causes.length > 5 && <text x={xEnd + 10} y={up ? yEnd + 4 : yEnd - 6} className="wb-fish-cause">+{b.causes.length - 5} more</text>}
             </g>
@@ -235,12 +237,14 @@ function Flow({ el, interactive, onLeave }: { el: DiagramEl; interactive?: boole
   const picked = stages.find((s) => s.id === pick)
   return (
     <div className={`wb-flow ${interactive ? 'is-live' : ''}`}>
-      <svg viewBox="-330 -260 660 520" role="img" aria-label="Flow map"
-        onPointerDown={(e) => { if (!interactive) return; drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId) }}
+      <svg viewBox="-340 -300 680 590" role="img" aria-label="Flow map"
+        onPointerDown={(e) => { if (!interactive) return; drag.current = { x: e.clientX, y: e.clientY, moved: false } }}
         onPointerMove={(e) => {
           const d = drag.current; if (!d) return
           const dx = e.clientX - d.x, dy = e.clientY - d.y
           if (!d.moved && Math.hypot(dx, dy) < 4) return
+          // capture only once it is a drag: capturing on press would steal the tap from the stage under the finger
+          if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId)
           d.moved = true; d.x = e.clientX; d.y = e.clientY
           setYaw((v) => v + dx * 0.01); setPitch((v) => Math.max(-1.2, Math.min(1.2, v + dy * 0.008)))
         }}
