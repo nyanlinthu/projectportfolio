@@ -1,4 +1,5 @@
 import { addPlan, addStarterKit, TEMPLATES } from '@/lib/pmkit'
+import { diagramProblems, findLoops } from '@/lib/diagram'
 import { childKind, deriveBoard, KIND_LABEL, nextChildSpot, PRIORITIES, STATUSES } from '@/lib/board'
 import { display } from '@/lib/formula'
 import { linkPatch } from '@/lib/dates'
@@ -12,7 +13,7 @@ import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
 import { pageAnc } from '@/lib/scope'
 import { sendMention } from '@/services/inbox'
-import { BoardElement, BoardNode, Priority, Status } from '@/types'
+import { BoardElement, BoardNode, DiagramEl, Priority, Status } from '@/types'
 
 // The agent seam. Everything an AI agent may read or change on the board is a tool here, in the Anthropic
 // tool-use shape (name, description, JSON-schema input). The tools call the same stores and the same derived
@@ -71,7 +72,22 @@ function describeElement(e: BoardElement): Record<string, unknown> {
   if (e.kind === 'connector') return { ...base, from_id: e.fromId, to_id: e.toId, label: e.label ?? '' }
   if (e.kind === 'checklist') return { ...base, lists: e.groups.map((g) => ({ title: g.title, items: g.items.map((i) => ({ text: i.text, done: i.done })) })) }
   if (e.kind === 'kanban') return { ...base, title: e.title ?? '', cards: (e.cards ?? []).map((c) => ({ id: c.id, text: c.text, column: STATUSES[c.col]?.name, page_text: c.body ?? '' })) }
+  if (e.kind === 'diagram') {
+    const { effect, bones, vars, arrows, loopNames, stages, pipes } = e
+    const found = e.type === 'loops' ? findLoops(vars ?? [], arrows ?? [], loopNames).loops.map((l) => ({ label: l.label, kind: l.kind === 'R' ? 'reinforcing' : 'balancing', name: l.name ?? '', key: l.key, chain: l.path.map((id) => vars?.find((v) => v.id === id)?.name) })) : undefined
+    return { ...base, diagram_type: e.type, title: e.title, data: { effect, bones, vars, arrows, loopNames, stages, pipes }, ...(found ? { loops_found: found } : {}) }
+  }
   return { ...base, text: e.text, ...(e.kind === 'shape' ? { shape: e.shape } : {}) }
+}
+
+const DIAGRAM_DATA = 'Diagram data by type. fishbone: {effect, bones:[{id,name,causes:[{id,text}]}]}. loops: {vars:[{id,name,x 0-1000,y 0-600,bad?}], arrows:[{id,from,to,sign:"+"|"-"}], loopNames:{<loop key>:name}}; loops and R/B are computed from arrows (get_item shows loops_found with keys). flow: {stages:[{id,name,sub?,tag?,x,y,z (3D; y up = progression, about -8..8),phase?,color?,note?,aspects:[{id,label,text,key? (search key of a plan/page/card)}]}], pipes:[{id,from,to,weight 0-1,phase?,color?}]}. Every list item needs a unique id.'
+const diagramData = (v: unknown): Partial<DiagramEl> => {
+  if (v === undefined) return {}
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error('"data" must be an object')
+  const d = v as Record<string, unknown>
+  const out: Partial<DiagramEl> = {}
+  for (const k of ['effect', 'bones', 'vars', 'arrows', 'loopNames', 'stages', 'pipes'] as const) if (k in d) (out as Record<string, unknown>)[k] = d[k]
+  return out
 }
 
 /** A clear spot for something new on a card's board: right of every card under it and every element already there. */
@@ -93,7 +109,7 @@ const TOOLS: Tool[] = [
       work_items: 'A tree: portfolio > project > milestone > task (tasks may have sub-tasks). Only tasks without sub-tasks carry a status. Progress and health of everything above are derived from task status and are never set directly.',
       task_statuses: STATUS_IDS,
       task_priorities: 'Eisenhower disposition of a task, or null when not sorted yet: ' + PRIORITIES.map((p) => `${p.id} (${p.hint.toLowerCase()})`).join(', ') + '. Independent of status; a done task keeps its priority.',
-      board_elements: 'Free-form things placed on a work item\'s board: page (title + text + @links), pool (a swimlane board: lanes for process flows by department / team; other items sit on top of it), text, sticky, shape, checklist, kanban (its own cards, independent of tasks), table (typed properties; each row is a page; text/number cells may be "=formulas" with A1 references and can read their card via PROGRESS(), TASKS(), DONE(), CARD()), connector (an arrow between any two items), image, stroke.',
+      board_elements: 'Free-form things placed on a work item\'s board: page (title + text + @links), pool (a swimlane board: lanes for process flows by department / team; other items sit on top of it), text, sticky, shape, checklist, kanban (its own cards, independent of tasks), table (typed properties; each row is a page; text/number cells may be "=formulas" with A1 references and can read their card via PROGRESS(), TASKS(), DONE(), CARD()), connector (an arrow between any two items), image, stroke, diagram (fishbone / causal loops / 3D flow map drawn from its own data; add_diagram).',
       dependencies: 'A task\'s `after` lists the tasks that must finish before it starts (link_dependency). A task waiting on an unfinished one is "waiting"; started before them, "out-of-sequence".',
       ids: 'Every work item and element has an id. The portfolio id is "' + ROOT_ID + '".',
     }),
@@ -192,6 +208,33 @@ const TOOLS: Tool[] = [
     run: (a) => {
       const n = needNode(a.on_board_of)
       return { id: useElementStore.getState().add({ kind: 'page', scopeId: n.id, z: topZ(), x: n.x + 230, y: n.y - 120, title: str(a.title, 'title'), body: optStr(a.text) ?? '' }) }
+    },
+  },
+  {
+    name: 'add_diagram',
+    description: `Put a diagram on a work item's board: "fishbone" (causes of one effect), "loops" (causal loop diagram; reinforcing/balancing loops are found automatically) or "flow" (a 3D flow map of stages and pipes, pipe width = volume, each stage with aspects linking to plans/pages). ${DIAGRAM_DATA}`,
+    input_schema: { type: 'object', properties: { on_board_of: { type: 'string' }, type: { type: 'string', enum: ['fishbone', 'loops', 'flow'] }, title: { type: 'string' }, data: { type: 'object' },
+      x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['on_board_of', 'type', 'title'] },
+    run: (a) => {
+      const n = needNode(a.on_board_of), type = str(a.type, 'type') as DiagramEl['type']
+      const data = diagramData(a.data), bad = diagramProblems({ type, ...data })
+      if (bad.length) throw new Error(`Diagram data: ${bad.join('; ')}`)
+      const at = typeof a.x === 'number' && typeof a.y === 'number' ? { x: a.x, y: a.y } : clearSpot(n)
+      const size = { dw: typeof a.width === 'number' ? a.width : 520, dh: typeof a.height === 'number' ? a.height : 380 }
+      return { id: useElementStore.getState().add({ kind: 'diagram', scopeId: n.id, z: topZ(), ...at, ...size, type, title: str(a.title, 'title'), ...data } as Omit<DiagramEl, 'id'>) }
+    },
+  },
+  {
+    name: 'update_diagram',
+    description: `Change a diagram: its title, and/or replace any of its data lists (only the keys you pass change). ${DIAGRAM_DATA}`,
+    input_schema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, data: { type: 'object' } }, required: ['id'] },
+    run: (a) => {
+      const e = elements().find((x) => x.id === a.id)
+      if (!e || e.kind !== 'diagram') throw new Error(`No diagram with id ${String(a.id)}`)
+      const data = diagramData(a.data), bad = diagramProblems({ ...e, ...data })
+      if (bad.length) throw new Error(`Diagram data: ${bad.join('; ')}`)
+      useElementStore.getState().update(e.id, { ...data, ...(optStr(a.title) !== undefined ? { title: optStr(a.title) } : {}) })
+      return { ok: true }
     },
   },
   {
@@ -323,13 +366,16 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'update_element',
-    description: 'Edit a board element\'s words: a page\'s title and text (e.g. fill in a project charter), a note\'s or shape\'s text, a table/kanban/swimlane title, an arrow\'s label, swimlane lane names. `append` adds to the end of a page\'s text or a note instead of replacing it.',
-    input_schema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, text: { type: 'string', description: 'page text, or the text of a note/sticky/shape' }, append: { type: 'string' }, label: { type: 'string' }, lanes: { type: 'array', items: { type: 'string' } } }, required: ['id'] },
+    description: 'Edit a board element\'s words: a page\'s title and text (e.g. fill in a project charter), a note\'s or shape\'s text, a table/kanban/swimlane title, an arrow\'s label, swimlane lane names. `append` adds to the end of a page\'s text or a note instead of replacing it. `x`/`y` move it on the board.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, title: { type: 'string' }, text: { type: 'string', description: 'page text, or the text of a note/sticky/shape' }, append: { type: 'string' }, label: { type: 'string' }, lanes: { type: 'array', items: { type: 'string' } } }, required: ['id'] },
     run: (a) => {
       const e = elements().find((x) => x.id === a.id)
       if (!e) throw new Error(`No element with id ${String(a.id)}`)
       const patch: Record<string, unknown> = {}
       const s = (k: string): string | undefined => (typeof a[k] === 'string' ? (a[k] as string) : undefined)
+      if (typeof a.x === 'number' && Number.isFinite(a.x)) patch.x = Math.round(a.x)
+      if (typeof a.y === 'number' && Number.isFinite(a.y)) patch.y = Math.round(a.y)
+      if (e.kind === 'diagram' && s('title') !== undefined) patch.title = s('title')
       if (e.kind === 'page') {
         if (s('title') !== undefined) patch.title = s('title')
         if (s('text') !== undefined) patch.body = s('text')

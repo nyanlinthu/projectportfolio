@@ -38,6 +38,8 @@ import { PeerCursors, PeerMark, PresenceBar } from './Presence'
 import { NodeBoard, NodeTimeline } from './NodeViews'
 import RelationLines from './RelationLines'
 import { CardPage, RowPage, StandalonePage } from './PagePeek'
+import { justPlaced } from './Diagram'
+import { starterDiagram } from '@/lib/diagram'
 import SearchBar from './SearchBar'
 import Toolbar from './Toolbar'
 
@@ -68,13 +70,13 @@ const GLIDE_MS = 360 // keep in sync with `.wb-inner [data-canvas-id]` transitio
 const noop = (): void => undefined
 const BRANCH_MS = 380, BRANCH_STEP = 22, BRANCH_STEPS = 8
 /** Tools that put one thing on the board where you tap (the others are modes: draw, erase, connect, select). */
-const PLACING = new Set<Tool>(['text', 'sticky', 'shape', 'checklist', 'page', 'table', 'kanban', 'pool'])
+const PLACING = new Set<Tool>(['text', 'sticky', 'shape', 'checklist', 'page', 'table', 'kanban', 'pool', 'diagram'])
 /** Roughly how much room each new thing takes, for finding it a free spot (canvas units). */
 /** dx/dy = where its top-left sits relative to the point placeTool is given (keep in step with placeTool). */
 const PLACE_SIZE: Partial<Record<Tool, { w: number; h: number; dx: number; dy: number }>> = {
   text: { w: 180, h: 44, dx: 0, dy: -14 }, sticky: { w: 180, h: 120, dx: -85, dy: -40 }, shape: { w: 170, h: 70, dx: -80, dy: -32 },
   checklist: { w: 230, h: 140, dx: -110, dy: -20 }, page: { w: 210, h: 90, dx: -100, dy: -30 },
-  table: { w: 420, h: 190, dx: -200, dy: -20 }, kanban: { w: 340, h: 220, dx: -160, dy: -20 }, pool: { w: 760, h: 420, dx: -380, dy: -20 },
+  table: { w: 420, h: 190, dx: -200, dy: -20 }, kanban: { w: 340, h: 220, dx: -160, dy: -20 }, pool: { w: 760, h: 420, dx: -380, dy: -20 }, diagram: { w: 520, h: 380, dx: -260, dy: -20 },
 }
 const DOUBLE_TAP_MS = 250
 /** One colour per unfolded branch, readable on the navy board; a second open project never shares the first's. */
@@ -332,7 +334,7 @@ export default function Whiteboard(): JSX.Element {
     // cards when a card is open; the page's own elements when a page is open
     const boxes = page
       ? [...(page.kind === 'page' ? [{ x: PAGE_DOC.x, y: PAGE_DOC.y, w: PAGE_DOC.w, h: 260 }] : []),
-        ...useElementStore.getState().elements.filter((e) => e.scopeId === page.key && e.kind !== 'connector' && e.kind !== 'stroke').map((e) => ({ x: e.x, y: e.y, w: e.kind === 'pool' ? e.w : e.kind === 'table' || e.kind === 'kanban' ? 640 : 220, h: e.kind === 'pool' ? e.h : 180 }))]
+        ...useElementStore.getState().elements.filter((e) => e.scopeId === page.key && e.kind !== 'connector' && e.kind !== 'stroke').map((e) => ({ x: e.x, y: e.y, w: e.kind === 'pool' ? e.w : e.kind === 'diagram' ? e.dw ?? 520 : e.kind === 'table' || e.kind === 'kanban' ? 640 : 220, h: e.kind === 'pool' ? e.h : e.kind === 'diagram' ? e.dh ?? 380 : 180 }))]
       : (() => { const lay = laneModeRef.current ? laneLayout(shown[focus.id] ?? focus, deriveBoard(shown).kids, wrapRef.current, (shown[focus.id] ?? focus).laneDir === 'cols' ? 'cols' : 'rows').pos : displayLayout(shown[focus.id] ?? focus, deriveBoard(shown).kids, wrapRef.current); return [...visible].map((id) => shown[id]).filter(Boolean).map((n) => ({ ...(lay[n.id] ?? { x: n.x, y: n.y }), w: CARD_W, h: CARD_H })) })()
     if (!boxes.length) return
     const minX = Math.min(...boxes.map((n) => n.x)), maxX = Math.max(...boxes.map((n) => n.x + n.w))
@@ -430,6 +432,7 @@ export default function Whiteboard(): JSX.Element {
     if (t === 'page') { const pid = els.add({ ...base, kind: 'page', x: cx - 100, y: cy - 30, title: '', body: '' }); setSelectedEl(pid); setTool('select'); setNamingPage(pid); return pid }
     if (t === 'table') { const id = els.add({ ...base, kind: 'table', x: cx - 200, y: cy - 20, ...starterTable() }); setSelectedEl(id); setTool('select'); return id }
     if (t === 'pool') { const id = els.add({ ...base, z: 0, kind: 'pool', x: cx - 380, y: cy - 20, dir: 'rows', w: 760, h: 420, title: '', lanes: [1, 2, 3].map((n) => ({ id: 'l' + Date.now().toString(36) + n, title: `Lane ${n}` })) }); setSelectedEl(id); setTool('select'); return id }
+    if (t === 'diagram') { const id = els.add({ ...base, kind: 'diagram', x: cx - 260, y: cy - 20, dw: 520, dh: 380, ...starterDiagram('fishbone') }); justPlaced.add(id); setSelectedEl(id); setTool('select'); return id }
     if (t === 'kanban') { const id = els.add({ ...base, kind: 'kanban', x: cx - 160, y: cy - 20, cards: [] }); setSelectedEl(id); setTool('select'); return id }
   }
   /**
@@ -1125,7 +1128,7 @@ export default function Whiteboard(): JSX.Element {
 
       <div ref={areaRef} className="wb-area" onPointerDownCapture={(e) => { if (moreBelow && !(e.target as HTMLElement).closest('.wb-more-below')) setMoreBelow(null) }}>
         {moreBelow && moreBelow.n > 0 && <button className="wb-more-below" onClick={scrollDown}>▾ {moreBelow.n} more below</button>}
-        <div ref={stageRef} className={`wb-stage ${tool === 'text' || tool === 'sticky' || tool === 'checklist' || tool === 'shape' || tool === 'kanban' || tool === 'pool' || tool === 'table' || tool === 'page' ? 'is-placing' : ''}`}>
+        <div ref={stageRef} className={`wb-stage ${tool === 'text' || tool === 'sticky' || tool === 'checklist' || tool === 'shape' || tool === 'kanban' || tool === 'pool' || tool === 'table' || tool === 'page' || tool === 'diagram' ? 'is-placing' : ''}`}>
         <MobileCanvas ref={canvasRef} className="wb-canvas" initialView={initialView} onCanvasTap={onCanvasTap}>
           <div className="wb-dots" />
           <div className="canvas-inner wb-inner">

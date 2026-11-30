@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react'
-import { Eraser, FileText, Image as ImageIcon, Kanban, LayoutPanelTop, ListChecks, MousePointer2, MoveUpRight, SquareDashedMousePointer, Pencil, Rows3, Shapes, StickyNote, Table2, Trash2, Type } from 'lucide-react'
+import { Eraser, Network, FileText, Image as ImageIcon, Kanban, LayoutPanelTop, ListChecks, MousePointer2, MoveUpRight, SquareDashedMousePointer, Pencil, Rows3, Shapes, StickyNote, Table2, Trash2, Type } from 'lucide-react'
 import { Tool } from '@/types'
 
 interface ToolbarProps {
@@ -29,6 +29,7 @@ const TOOLS: { id: Tool; label: string; Icon: typeof Type }[] = [
   { id: 'pool', label: 'Swimlane board: tap the board to place (process flows by department, team or entity)', Icon: LayoutPanelTop },
   { id: 'kanban', label: 'Kanban board: tap the board to place', Icon: Kanban },
   { id: 'table', label: 'Table (database + formulas): tap the board to place', Icon: Table2 },
+  { id: 'diagram', label: 'Diagram: fishbone, causal loops or 3D flow map. Tap the board to place', Icon: Network },
 ]
 
 /** Floating tool strip at the bottom of the board, within thumb reach on a phone. Scrolls sideways if it must. */

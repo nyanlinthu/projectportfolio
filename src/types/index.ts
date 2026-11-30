@@ -128,5 +128,24 @@ export interface LinkEl extends ElementBase { kind: 'link'; key: string; title: 
  *  Notes, shapes, checklists and arrows are placed on top of it like anywhere else, and move with it when it is dragged. */
 export interface PoolLane { id: string; title: string; /** relative size among the lanes (default 1); the dividers between lanes are dragged to change it */ size?: number }
 export interface PoolEl extends ElementBase { kind: 'pool'; title?: string; dir: 'rows' | 'cols'; w: number; h: number; lanes: PoolLane[] }
-export type BoardElement = PoolEl | LinkEl | TextEl | StickyEl | StrokeEl | ImageEl | KanbanEl | ChecklistEl | ShapeEl | ConnectorEl | TableEl | PageEl
-export type Tool = 'select' | 'marquee' | 'text' | 'sticky' | 'checklist' | 'shape' | 'connect' | 'draw' | 'erase' | 'kanban' | 'table' | 'page' | 'pool'
+/**
+ * A diagram drawn from its own data, edited in an overlay (Diagram.tsx, pure maths in lib/diagram.ts). One kind,
+ * three types: a fishbone (cause and effect), a causal loop diagram (loops and their R/B type are found, never
+ * typed) and a flow map (stages in 3D, pipe width = volume, each stage with aspects that link to plans and pages).
+ * Every list item has an id so concurrent edits merge per item (lib/merge.ts).
+ */
+export type DiagramType = 'fishbone' | 'loops' | 'flow'
+export interface FishCause { id: string; text: string }
+export interface FishBone { id: string; name: string; causes: FishCause[] }
+export interface LoopVar { id: string; name: string; /** position in the drawing, 0–1000 × 0–600 */ x: number; y: number; /** drawn as a warning (a drain on the system) */ bad?: boolean }
+export interface LoopLink { id: string; from: string; to: string; sign: '+' | '-' }
+export interface FlowAspect { id: string; label: string; text: string; /** search key of the plan / page / card it refers to */ key?: string }
+export interface FlowStage { id: string; name: string; sub?: string; tag?: string; /** 3D position: x across, y up (bottom → top = progression), z depth */ x: number; y: number; z: number
+  phase?: number; color?: string; note?: string; aspects?: FlowAspect[] }
+export interface FlowPipe { id: string; from: string; to: string; /** relative volume, 0–1: the pipe's width */ weight: number; phase?: number; color?: string }
+export interface DiagramEl extends ElementBase { kind: 'diagram'; type: DiagramType; title: string
+  effect?: string; bones?: FishBone[]
+  vars?: LoopVar[]; arrows?: LoopLink[]; /** names for found loops, by loop key (lib/diagram.ts loopKey) */ loopNames?: Record<string, string>
+  stages?: FlowStage[]; pipes?: FlowPipe[] }
+export type BoardElement = DiagramEl | PoolEl | LinkEl | TextEl | StickyEl | StrokeEl | ImageEl | KanbanEl | ChecklistEl | ShapeEl | ConnectorEl | TableEl | PageEl
+export type Tool = 'select' | 'marquee' | 'text' | 'sticky' | 'checklist' | 'shape' | 'connect' | 'draw' | 'erase' | 'kanban' | 'table' | 'page' | 'pool' | 'diagram'

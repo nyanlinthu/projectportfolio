@@ -3,6 +3,7 @@ import { display } from '@/lib/formula'
 import { KIND_LABEL } from '@/lib/board'
 import { parentScope, resolvePage } from '@/lib/scope'
 import { computeTable, rowBody, rowTitle } from '@/lib/table'
+import { diagramTexts } from '@/lib/diagram'
 import { BoardElement, BoardNode } from '@/types'
 
 // One index over everything on every board: work items, notes, shapes, checklist items, kanban cards, table rows,
@@ -27,7 +28,7 @@ export interface SearchHit {
 interface Entry extends SearchHit { hay: string }
 export type SearchIndex = Entry[]
 
-const EL_LABEL: Record<string, string> = { page: 'Page', text: 'Text', sticky: 'Sticky note', shape: 'Shape', checklist: 'Checklist', kanban: 'Kanban board', pool: 'Swimlane board', table: 'Table', connector: 'Arrow' }
+const EL_LABEL: Record<string, string> = { page: 'Page', text: 'Text', sticky: 'Sticky note', shape: 'Shape', checklist: 'Checklist', kanban: 'Kanban board', pool: 'Swimlane board', table: 'Table', connector: 'Arrow', diagram: 'Diagram' }
 
 export function buildIndex(nodes: Record<string, BoardNode>, elements: BoardElement[]): SearchIndex {
   const out: Entry[] = []
@@ -69,6 +70,9 @@ export function buildIndex(nodes: Record<string, BoardNode>, elements: BoardElem
     } else if (e.kind === 'kanban') {
       if (e.title) push({ ...base, key: e.id, kind, title: e.title })
       for (const c of e.cards ?? []) push({ ...base, key: `${e.id}:${c.id}`, rowId: c.id, kind: 'Kanban card', title: c.text, context: [base.context, e.title].filter(Boolean).join(' › ') }, c.body ?? '')
+    } else if (e.kind === 'diagram') {
+      push({ ...base, key: e.id, kind: e.type === 'fishbone' ? 'Fishbone' : e.type === 'loops' ? 'Causal loop diagram' : 'Flow map', title: e.title || 'Diagram' })
+      for (const t of diagramTexts(e)) push({ ...base, key: `${e.id}:${t.id}`, kind: t.kind, title: t.text, context: [base.context, e.title].filter(Boolean).join(' › ') }, t.extra ?? '')
     } else if (e.kind === 'table') {
       if (e.title) push({ ...base, key: e.id, kind, title: e.title })
       const computed = computeTable(e)

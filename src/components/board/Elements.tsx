@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { AutosizeTextarea, ChecklistEditor, ItemTextProps, useCanvasDrag } from 'canvas-kit'
 import Shell, { DRAG_Z } from './ElementShell'
 import TableCard from './TableCard'
+import { DiagramCard } from './Diagram'
 import { STATUSES } from '@/lib/board'
 import { useElementStore } from '@/store/useElementStore'
 import { useLinks } from './LinkContext'
@@ -338,6 +339,7 @@ function Elements({ elements, selectedId, onSelect, onOpenRow, onOpenPage }: Ele
         if (el.kind === 'kanban') return <KanbanBoard key={el.id} el={el} selected={sel} onSelect={onSelect} onOpenRow={onOpenRow} />
         if (el.kind === 'link') return <LinkChip key={el.id} el={el} selected={sel} />
         if (el.kind === 'page') return <PageCard key={el.id} el={el} selected={sel} onSelect={onSelect} onOpen={onOpenPage} />
+        if (el.kind === 'diagram') return <DiagramCard key={el.id} el={el} selected={sel} onSelect={onSelect} />
         if (el.kind === 'table') return <TableCard key={el.id} el={el} selected={sel} onSelect={onSelect} onOpenRow={onOpenRow} />
         return null
       })}

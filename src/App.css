@@ -973,3 +973,116 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-tile .mo { font: 500 6.5px var(--mono); fill: #8A93A6; }
 .wb-tile .gb.green { fill: #92A524; } .wb-tile .gb.orange { fill: #D9822B; } .wb-tile .gb.gold { fill: #C9A64B; }
 .wb-tile .today { fill: none; stroke: #E59A8C; stroke-width: 1.5; stroke-dasharray: 3 3; }
+
+/* ---- diagrams (Diagram.tsx): fishbone, causal loops, 3D flow map ---------------------------------------------- */
+.wb-diagram { width: 520px; height: var(--dh, 380px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--rule); border-top: 3px solid var(--gold); padding: 10px 12px; box-shadow: 0 8px 22px rgba(8,16,36,.45); }
+.wb-diagram-preview { flex: 1; min-height: 0; margin-top: 6px; pointer-events: none; }
+.wb-diagram-preview svg { width: 100%; height: 100%; display: block; }
+.wb-diagram-preview .wb-flow { height: 100%; }
+.wb-diagram-peek { width: min(1100px, 100%); }
+.wb-diagram-head { display: flex; align-items: center; gap: 12px; }
+.wb-diagram-head .wb-kicker { flex: 1; }
+.wb-diagram-tabs { display: flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.wb-diagram-tabs button { min-height: 34px; padding: 0 14px; background: none; border: 0; color: var(--gray); font: 600 13px var(--sans); cursor: pointer; }
+.wb-diagram-tabs button[aria-selected="true"] { background: var(--panel-hi); color: var(--cream); }
+.wb-diagram-choose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wb-diagram-choose > span { grid-column: 1 / -1; font-size: 13px; color: var(--gray); }
+.wb-diagram-choose button { display: flex; flex-direction: column; gap: 2px; padding: 10px; text-align: left; background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; color: var(--cream); cursor: pointer; }
+.wb-diagram-choose button[aria-pressed="true"] { border-color: var(--gold); }
+.wb-diagram-choose small { color: var(--gray); font-size: 12px; }
+.wb-diagram-hint { margin: 0; font-size: 12px; color: var(--gray); }
+/* fishbone */
+.wb-fish { width: 100%; height: auto; display: block; }
+.wb-fish-spine { stroke: var(--cream); stroke-width: 3; }
+.wb-fish-head { fill: var(--panel-hi); stroke: #E06B5E; stroke-width: 2; }
+.wb-fish-effect { height: 100%; display: grid; place-items: center; text-align: center; color: #F0A398; font: 700 16px/1.2 var(--sans); overflow: hidden; }
+.wb-fish-bone { stroke: var(--gray); stroke-width: 2; }
+.wb-fish-tick { stroke: var(--rule); stroke-width: 1.5; }
+.wb-fish-name { fill: var(--gold); font: 700 15px var(--sans); }
+.wb-fish-cause { fill: var(--cream); font: 12.5px var(--sans); }
+.wb-fish-outline { display: none; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.wb-fish-outline ul { margin: 2px 0 8px 14px; padding-left: 10px; border-left: 1px solid var(--rule); list-style: none; color: var(--cream); }
+.wb-fish-outline > li > span { color: var(--gold); font-weight: 600; }
+/* causal loops */
+.wb-loops { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.wb-loops.is-editable { touch-action: none; }
+.wb-loops-link path { fill: none; stroke-width: 2; }
+.wb-loops-link circle { fill: var(--panel); stroke-width: 1.5; }
+.wb-loops-link text { font: 700 14px var(--sans); }
+.wb-loops-link.is-pos path, .wb-loops-link.is-pos circle { stroke: #92A524; } .wb-loops-link.is-pos text { fill: #B9CC4A; }
+.wb-loops-link.is-neg path, .wb-loops-link.is-neg circle { stroke: #E06B5E; } .wb-loops-link.is-neg text { fill: #F0A398; }
+.wb-loops-link.is-dim { opacity: .18; } .wb-loops-link.is-dim path, .wb-loops-link.is-dim circle { stroke: var(--gray); }
+.wb-loops-ah.is-pos { fill: #92A524; } .wb-loops-ah.is-neg { fill: #E06B5E; } .wb-loops-ah.is-dim { fill: var(--gray); }
+.wb-loops-var rect { fill: var(--panel-hi); stroke: var(--rule); stroke-width: 1.5; }
+.wb-loops-var.is-bad rect { stroke: #E06B5E; }
+.wb-loops-var text { fill: var(--cream); font: 600 15px var(--sans); }
+.is-editable .wb-loops-var { cursor: grab; }
+.wb-loops-mark { cursor: pointer; } .wb-loops-mark circle { fill: none; stroke-width: 1.5; stroke-dasharray: 3 3; } .wb-loops-mark text { font: 700 13px var(--mono); }
+.wb-loops-mark.is-R circle { stroke: #92A524; } .wb-loops-mark.is-R text { fill: #B9CC4A; }
+.wb-loops-mark.is-B circle { stroke: #E06B5E; } .wb-loops-mark.is-B text { fill: #F0A398; }
+.wb-loops-mark.is-dim { opacity: .25; }
+.wb-loops-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wb-loops-list li { display: flex; gap: 10px; align-items: flex-start; }
+.wb-loops-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 14px; }
+.wb-loops-list small { font-size: 12px; color: var(--gray); }
+.wb-loops-list input { background: transparent; border: 0; border-bottom: 1px solid var(--rule); color: var(--cream); font: 600 14px var(--sans); padding: 2px 0; }
+.wb-loops-tag { min-width: 40px; min-height: 30px; border-radius: 15px; background: none; font: 700 12px var(--mono); cursor: pointer; }
+.wb-loops-tag.is-R { border: 1px dashed #92A524; color: #B9CC4A; } .wb-loops-tag.is-B { border: 1px dashed #E06B5E; color: #F0A398; }
+.wb-loops-tag[aria-pressed="true"] { border-style: solid; background: rgba(245,239,226,.08); }
+/* flow map */
+.wb-flow { position: relative; }
+.wb-flow svg { width: 100%; height: auto; display: block; }
+.wb-flow.is-live svg { height: min(62vh, 620px); touch-action: none; cursor: grab; background: radial-gradient(ellipse at 50% 40%, rgba(127,179,213,.07), transparent 70%); border-radius: 3px; }
+.wb-flow.is-live svg:active { cursor: grabbing; }
+.wb-flow-pipe { stroke-linecap: round; opacity: .5; } .wb-flow-pipe.is-dim { opacity: .12; }
+.wb-flow-stage { cursor: pointer; } .wb-flow-stage circle { stroke: var(--cream); stroke-width: 1.5; }
+.wb-flow-stage text { fill: var(--cream); font: 600 12px var(--sans); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.wb-flow-stage .wb-flow-sub { fill: var(--gray); font: 10px var(--mono); }
+.wb-flow-stage.is-later circle { stroke-dasharray: 3 2; }
+.wb-flow-stage.is-on circle { stroke: var(--gold); stroke-width: 3; }
+.wb-flow-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.wb-flow-tools button { min-height: 32px; padding: 0 10px; background: none; border: 1px solid var(--rule); border-radius: 3px; color: var(--cream); font: 600 12px var(--sans); cursor: pointer; }
+.wb-flow-tools button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.wb-flow-detail { position: absolute; top: 8px; right: 8px; width: min(340px, calc(100% - 16px)); max-height: calc(100% - 60px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: rgba(22,41,78,.96); border: 1px solid var(--rule); border-top: 3px solid var(--gold); border-radius: 3px; box-shadow: 0 16px 40px rgba(4,8,20,.6); }
+.wb-flow-detail h3 { margin: 0; font: 500 19px/1.2 var(--serif); color: var(--cream); }
+.wb-flow-detail h3 small { display: block; font: 11px var(--mono); color: var(--gray); margin-top: 2px; }
+.wb-flow-detail p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--cream); }
+.wb-flow-hops { display: flex; flex-direction: column; gap: 4px; }
+.wb-flow-hops > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wb-flow-hops span { width: 38px; font: 10px var(--mono); text-transform: uppercase; color: var(--gray); }
+.wb-flow-hops .wb-linkchip { min-height: 26px; font-size: 12px; }
+.wb-flow-aspect { padding: 8px 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; }
+.wb-flow-aspect b { font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.wb-flow-go { margin-top: 4px; padding: 0; background: none; border: 0; color: #7FB3D5; font: 600 12px var(--sans); cursor: pointer; text-align: left; }
+/* editing lists */
+.wb-diagram-edit { display: flex; flex-direction: column; gap: 8px; }
+.wb-diagram-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--gray); }
+.wb-diagram-group { margin: 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 3px; display: flex; flex-direction: column; gap: 6px; }
+.wb-diagram-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wb-diagram-row.is-sub { padding-left: 12px; }
+.wb-diagram-edit input:not([type]), .wb-diagram-edit input[type="number"], .wb-diagram-edit select, .wb-diagram-note, .wb-diagram-field input {
+  flex: 1; min-width: 0; min-height: 34px; padding: 0 8px; background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; color: var(--cream); font: 14px var(--sans); }
+.wb-diagram-edit input.is-strong { font-weight: 600; }
+.wb-diagram-edit input.is-label { flex: 0 1 140px; }
+.wb-diagram-note { padding: 6px 8px; resize: vertical; margin-left: 12px; }
+.wb-diagram-row.is-nums label { display: flex; flex-direction: column; gap: 2px; font: 10px var(--mono); color: var(--gray); text-transform: uppercase; }
+.wb-diagram-row.is-nums input[type="number"] { width: 70px; flex: none; }
+.wb-diagram-row.is-nums input[type="color"] { width: 44px; height: 34px; padding: 0; background: none; border: 1px solid var(--rule); }
+.wb-diagram-check { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--gray); }
+.wb-diagram-x { width: 34px; height: 34px; flex: none; background: none; border: 1px solid transparent; border-radius: 3px; color: var(--gray); cursor: pointer; }
+.wb-diagram-x:hover { color: #E06B5E; border-color: var(--rule); }
+.wb-diagram-add { align-self: flex-start; min-height: 32px; padding: 0 10px; background: none; border: 1px dashed var(--rule); border-radius: 3px; color: var(--gold); font: 600 12px var(--sans); cursor: pointer; }
+.wb-diagram-sign { width: 34px; height: 34px; flex: none; border-radius: 17px; background: none; font: 700 16px var(--sans); cursor: pointer; }
+.wb-diagram-sign.is-pos { border: 1px solid #92A524; color: #B9CC4A; } .wb-diagram-sign.is-neg { border: 1px solid #E06B5E; color: #F0A398; }
+.wb-diagram-aspects { display: flex; flex-direction: column; gap: 6px; padding-left: 12px; }
+.wb-diagram-aspect { display: flex; flex-direction: column; gap: 4px; }
+.wb-diagram-find { display: flex; flex-direction: column; gap: 2px; }
+.wb-diagram-find button { text-align: left; min-height: 30px; padding: 0 8px; background: var(--bg); border: 1px solid var(--rule); color: var(--cream); font: 13px var(--sans); cursor: pointer; }
+.wb-diagram-find i { font: normal 9px var(--mono); text-transform: uppercase; color: var(--gold); margin-right: 4px; }
+@media (max-width: 640px) {
+  .wb-diagram-peek .wb-fish { display: none; }
+  .wb-diagram-peek .wb-fish-outline { display: block; }
+  .wb-diagram-choose { grid-template-columns: 1fr; }
+  .wb-flow.is-live svg { height: 52vh; }
+  .wb-flow-detail { position: static; width: auto; max-height: none; margin-top: 8px; }
+}
