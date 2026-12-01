@@ -1,3 +1,4 @@
+import { useSession } from './useSession'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { startingBoard } from '@/data/seed'
@@ -41,6 +42,10 @@ interface BoardStore {
   select: (id: string | null) => void
 }
 
+/** True while an AI tool call runs (src/ai/tools.ts callTool), so cards it adds are marked as agent-made. */
+let actingAgent = false
+export function asAgent<T>(fn: () => T): T { const was = actingAgent; actingAgent = true; try { return fn() } finally { actingAgent = was } }
+
 export const useBoardStore = create<BoardStore>()(
   persist(
     (set) => ({
@@ -50,7 +55,9 @@ export const useBoardStore = create<BoardStore>()(
       addNode: (kind, parentId, x, y, title) => {
         const id = newId()
         const now = Date.now()
-        const node: BoardNode = { id, kind, title, parentId, x, y, weight: 1, after: [], createdAt: now, updatedAt: now, ...(kind === 'task' ? { status: 'backlog' as const } : {}) }
+        const u = useSession.getState().user
+        const node: BoardNode = { id, kind, title, parentId, x, y, weight: 1, after: [], createdAt: now, updatedAt: now, ...(kind === 'task' ? { status: 'backlog' as const } : {}),
+          ...(u ? { createdBy: u.name || u.email, createdByUid: u.uid } : {}), ...(actingAgent ? { createdVia: 'agent' as const } : {}) }
         set((s) => ({ nodes: { ...s.nodes, [id]: node } }))
         return id
       },

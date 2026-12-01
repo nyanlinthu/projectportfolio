@@ -55,6 +55,11 @@ export interface BoardNode {
   collapsed?: boolean
   createdAt: number
   updatedAt: number
+  /** Who added it: display name and account id at the time. Absent on cards made before this was recorded. */
+  createdBy?: string
+  createdByUid?: string
+  /** 'agent' = added through the AI tools (MCP agent / in-app assistant) acting for `createdBy`. */
+  createdVia?: 'agent'
 }
 
 export type { Status }
