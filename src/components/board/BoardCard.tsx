@@ -3,6 +3,24 @@ import { memo } from 'react'
 import { useCanvasDrag } from 'canvas-kit'
 import { KIND_COLOR, KIND_LABEL, NodeView } from '@/lib/board'
 import { BoardNode } from '@/types'
+import { useSession } from '@/store/useSession'
+
+const initials = (name: string): string => name.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
+
+/** A small mark in the card's corner: who added it. "Me" for you, initials for a teammate, ✦ when an AI agent did it. */
+function AddedBy({ node }: { node: BoardNode }): JSX.Element | null {
+  const myUid = useSession((s) => s.user?.uid)
+  if (!node.createdBy && !node.createdVia) return null
+  const mine = !!myUid && node.createdByUid === myUid
+  const who = mine ? 'you' : node.createdBy ?? 'someone'
+  const agent = node.createdVia === 'agent'
+  const label = agent ? `Added by an AI agent for ${who}` : `Added by ${who}`
+  return (
+    <span className={`wb-by ${agent ? 'is-agent' : ''} ${mine ? 'is-me' : ''}`} title={label} aria-label={label}>
+      {agent ? '✦' : mine ? 'Me' : initials(node.createdBy ?? '?')}
+    </span>
+  )
+}
 
 interface BoardCardProps {
   node: BoardNode
@@ -61,6 +79,7 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
       <div className="wb-title">{node.title}</div>
 
       {isTask && view.leaf ? (
+        <div className="wb-pillrow">
         <button
           className="wb-pill"
           disabled={!canStatus}
@@ -71,10 +90,13 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
         >
           <i style={{ background: view.color }} />{view.label}
         </button>
+        <AddedBy node={node} />
+        </div>
       ) : (
         <div className="wb-meter">
           <div className="wb-bar"><div style={{ width: `${view.pct}%`, background: view.color }} /></div>
           <span style={{ color: view.color }}>{view.total || isTask ? `${view.pct}%` : '–'}</span>
+          <AddedBy node={node} />
         </div>
       )}
 

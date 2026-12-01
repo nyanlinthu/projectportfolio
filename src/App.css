@@ -98,6 +98,13 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 @media (prefers-reduced-motion: reduce) { .wb-card, .wb-card .wb-add, .wb-card .wb-fold { transition: none; } .wb-card:hover, .wb-card:active { transform: none; } }
 .wb-kicker { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--gray); }
 .wb-kicker .wb-who { color: var(--gold); letter-spacing: .04em; text-transform: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-by { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 9px; letter-spacing: .02em;
+  color: var(--cream); background: rgba(255,255,255,.06); border: 1px solid var(--rule); opacity: .6; transition: opacity .15s; }
+.wb-card:hover .wb-by, .wb-card.is-selected .wb-by { opacity: 1; }
+.wb-by.is-me { border-style: dashed; }
+.wb-by.is-agent { color: #c4b5ff; background: rgba(160,140,255,.14); border-color: rgba(185,166,255,.45); font-size: 11px; opacity: .8; }
+.wb-pillrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wb-title { margin-top: 4px; color: var(--cream); font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .wb-portfolio .wb-title, .wb-project .wb-title { font-family: var(--serif); font-size: 16px; font-weight: 500; }

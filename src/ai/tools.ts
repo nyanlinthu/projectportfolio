@@ -8,7 +8,7 @@ import { redo, undo } from '@/lib/history'
 import { buildIndex, searchIndex } from '@/lib/search'
 import { topZ } from '@/lib/stack'
 import { computeTable, newRow, rowBody, tableOps } from '@/lib/table'
-import { ROOT_ID, useBoardStore } from '@/store/useBoardStore'
+import { ROOT_ID, asAgent, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
 import { pageAnc, resolvePage } from '@/lib/scope'
@@ -493,5 +493,5 @@ export const TOOL_DEFS: ToolDef[] = TOOLS.map(({ run: _run, ...def }) => def)
 export function callTool(name: string, args: Record<string, unknown> = {}): unknown {
   const tool = TOOLS.find((t) => t.name === name)
   if (!tool) return { error: `Unknown tool "${name}". Available: ${TOOLS.map((t) => t.name).join(', ')}` }
-  try { return tool.run(args) } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+  try { return asAgent(() => tool.run(args)) } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
 }
