@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { get as rtGet, ref as rtRef, remove as rtRemove, set as rtSet, update as rtUpdate } from 'firebase/database'
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, setLogLevel, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, setLogLevel, updateDoc, where, writeBatch } from 'firebase/firestore'
 
 setLogLevel('silent') // expected denials are noisy otherwise
 
@@ -66,6 +66,16 @@ await t('operator cannot touch a task assigned to someone else', assertFails(upd
 await t('operator cannot delete a task', assertFails(deleteDoc(doc(op, 'workspaces', W, 'nodes', 't1'))))
 await t('stranger cannot change a task', assertFails(updateDoc(doc(stranger, 'workspaces', W, 'nodes', 't1'), { status: 'done' })))
 await t('manager can edit anything on a task', assertSucceeds(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 't1'), { title: 'Build sign-in', assigneeUid: 'op2' })))
+// --- who added a card (the badge)
+await t('manager adds a card signed with their own account', assertSucceeds(setDoc(doc(mgr, 'workspaces', W, 'nodes', 'a1'), { ...task, id: 'a1', createdBy: 'M', createdByUid: 'mgr1' })))
+await t('nobody can add a card signed as a teammate', assertFails(setDoc(doc(mgr, 'workspaces', W, 'nodes', 'a2'), { ...task, id: 'a2', createdBy: 'Owner', createdByUid: 'owner1' })))
+await t('the agent mark only takes the value agent', assertFails(setDoc(doc(mgr, 'workspaces', W, 'nodes', 'a3'), { ...task, id: 'a3', createdByUid: 'mgr1', createdVia: 'human' })))
+await t('a card with no author can still be added', assertSucceeds(setDoc(doc(mgr, 'workspaces', W, 'nodes', 'a4'), { ...task, id: 'a4' })))
+await t('nobody can change who added a card', assertFails(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 'a1'), { createdByUid: 'owner1' })))
+await t('nobody can rename the author on a card', assertFails(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 'a1'), { createdBy: 'Someone else' })))
+await t('nobody can stamp an author onto an older card', assertFails(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 'a4'), { createdByUid: 'mgr1' })))
+await t('nobody can strip the author off a card', assertFails(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 'a1'), { createdByUid: deleteField() })))
+await t('editing a signed card otherwise still works', assertSucceeds(updateDoc(doc(mgr, 'workspaces', W, 'nodes', 'a1'), { title: 'Renamed' })))
 
 // --- whiteboard elements
 await t('manager adds a sticky note', assertSucceeds(setDoc(doc(mgr, 'workspaces', W, 'elements', 'e1'), { id: 'e1', kind: 'sticky', text: 'hi', scopeId: 'portfolio' })))

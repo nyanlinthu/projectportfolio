@@ -344,7 +344,17 @@ async function startSync(wid: string, uid: string, role: Role, scopes: string[],
     realParent.has(id) || !nodes[id] ? ancN.get(id) ?? [id] : id === ROOT_ID ? [id] : null
   const nodeAnc = (id: string, nodes: Record<string, BoardNode>): string[] => treeAnc(id, nodes, known(nodes))
   const elAnc = (e: BoardElement, nodes: Record<string, BoardNode>, els: BoardElement[]): string[] => elementAnc(e, nodes, els, known(nodes))
-  const nodeOut = (n: BoardNode, nodes: Record<string, BoardNode>): Stored<BoardNode> => ({ ...n, ...(realParent.has(n.id) ? { parentId: realParent.get(n.id) } : {}), anc: nodeAnc(n.id, nodes) })
+  // Who added a card never changes once stored (firestore.rules), and a new card may only name this account. So the
+  // author always comes from the server's copy; a card the server doesn't have (new, or brought back by undo) keeps
+  // it only if it is this account's. Undoing the delete of a teammate's card restores it without the badge.
+  const author = (n: BoardNode): Partial<BoardNode> => {
+    const src = serverNodes.get(n.id) ?? (n.createdByUid === uid ? n : undefined)
+    return { ...(src?.createdBy !== undefined ? { createdBy: src.createdBy } : {}), ...(src?.createdByUid !== undefined ? { createdByUid: src.createdByUid } : {}), ...(src?.createdVia !== undefined ? { createdVia: src.createdVia } : {}) }
+  }
+  const nodeOut = (n: BoardNode, nodes: Record<string, BoardNode>): Stored<BoardNode> => {
+    const { createdBy: _b, createdByUid: _u, createdVia: _v, ...rest } = n
+    return { ...rest, ...author(n), ...(realParent.has(n.id) ? { parentId: realParent.get(n.id) } : {}), anc: nodeAnc(n.id, nodes) } as Stored<BoardNode>
+  }
   const elOut = (e: BoardElement, nodes: Record<string, BoardNode>, els: BoardElement[]): Stored<BoardElement> => ({ ...e, anc: elAnc(e, nodes, els) })
   const nodeIn = (raw: Stored<BoardNode>): BoardNode => { const { anc: _a, ...n } = raw; return realParent.has(n.id) ? { ...n, parentId: ROOT_ID } : n }
   const elIn = (raw: Stored<BoardElement>): BoardElement => { const { anc: _a, ...e } = raw; return e as BoardElement }

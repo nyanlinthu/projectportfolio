@@ -1,7 +1,7 @@
 import { TOOL_DEFS, callTool, type ToolDef } from '@/ai/tools'
 import { db } from './firestore'
 import type { Caller } from './auth'
-import { apply, authorize, commit, diff, hydrate, load, same, serial, type Change } from './workspace'
+import { apply, authorize, authorizeAuthor, commit, diff, hydrate, load, same, serial, type Change } from './workspace'
 import { health, HEALTH_DEF } from './health'
 import { RENDER_DEF, renderView } from './render'
 import { useBoardStore } from '@/store/useBoardStore'
@@ -55,7 +55,7 @@ export async function runTool(c: Caller, name: string, args: Record<string, unkn
     const changes = diff(base)
     if (result && typeof result === 'object' && 'error' in result) return result // a failed tool writes nothing
     if (!changes.length && name !== 'mention_teammate') return result
-    authorize(c, changes)
+    authorize(c, changes); authorizeAuthor(c, changes)
     const change_id = await commit(c, base, changes, { tool: name, args })
     return change_id ? { result, change_id, changed_items: changes.length } : result
   })

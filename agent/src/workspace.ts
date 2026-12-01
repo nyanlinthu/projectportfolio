@@ -99,6 +99,20 @@ export function authorize(c: Caller, changes: Change[]): void {
   }
 }
 
+const AUTHOR_KEYS = ['createdBy', 'createdByUid', 'createdVia'] as const
+/** firestore.rules' authorNew/authorKept for the agent: a new card may only name the caller, and who added a card
+ *  never changes. Not applied to revert_change, which puts back exactly what the server-written log recorded. */
+export function authorizeAuthor(c: Caller, changes: Change[]): void {
+  for (const ch of changes) {
+    if (ch.store !== 'n' || !ch.after) continue
+    const b = ch.before as BoardNode | null, a = ch.after as BoardNode
+    const ok = b
+      ? AUTHOR_KEYS.every((k) => same(b[k], a[k]))
+      : (a.createdByUid === undefined || a.createdByUid === c.uid) && (a.createdVia === undefined || a.createdVia === 'agent')
+    if (!ok) throw new Error('Who added a card is recorded once and cannot be set to someone else or changed')
+  }
+}
+
 const MAX_CHANGES = 400 // one Firestore transaction holds 500 writes; the log entry and mentions need room too
 
 /** Write `changes` (computed against `base`), merged with anything changed on the server since `base` was read. */

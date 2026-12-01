@@ -10,14 +10,17 @@ const initials = (name: string): string => name.trim().split(/[\s@._-]+/).filter
 /** A small mark in the card's corner: who added it. "Me" for you, initials for a teammate, ✦ when an AI agent did it. */
 function AddedBy({ node }: { node: BoardNode }): JSX.Element | null {
   const myUid = useSession((s) => s.user?.uid)
+  // the name comes from the member list by account id (the rules lock the id); the stored name is only a fallback
+  const member = useSession((s) => (node.createdByUid ? s.members.find((m) => m.uid === node.createdByUid) : undefined))
   if (!node.createdBy && !node.createdVia) return null
   const mine = !!myUid && node.createdByUid === myUid
-  const who = mine ? 'you' : node.createdBy ?? 'someone'
+  const name = member?.name || member?.email || node.createdBy
+  const who = mine ? 'you' : name ?? 'someone'
   const agent = node.createdVia === 'agent'
   const label = agent ? `Added by an AI agent for ${who}` : `Added by ${who}`
   return (
     <span className={`wb-by ${agent ? 'is-agent' : ''} ${mine ? 'is-me' : ''}`} title={label} aria-label={label}>
-      {agent ? '✦' : mine ? 'Me' : initials(node.createdBy ?? '?')}
+      {agent ? '✦' : mine ? 'Me' : initials(name ?? '?')}
     </span>
   )
 }

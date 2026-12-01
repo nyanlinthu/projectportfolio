@@ -179,14 +179,26 @@ service cloud.firestore {
       }
 
       match /nodes/{id} {
+        // Who added a card (the badge on it): a new card may only name the account writing it, and nobody can
+        // change it afterwards, so the badge can't be faked. Cards made before this have none and keep none.
+        function authorNew(d) {
+          return (!('createdByUid' in d) || d.createdByUid == me())
+            && (!('createdBy' in d) || (d.createdBy is string && d.createdBy.size() <= 200))
+            && (!('createdVia' in d) || d.createdVia == 'agent');
+        }
+        function authorKept(d, was) {
+          return d.get('createdByUid', null) == was.get('createdByUid', null)
+            && d.get('createdBy', null) == was.get('createdBy', null)
+            && d.get('createdVia', null) == was.get('createdVia', null);
+        }
         // (asking for a card that does not exist tells you only that; the app needs it to merge safely)
         allow get: if isMember(wid) && (resource == null || inScope(wid, resource.data));
         allow list: if isMember(wid) && inScope(wid, resource.data);
-        allow create: if canManage(wid) && (unscoped(wid) || nodePlaced(wid, id));
+        allow create: if canManage(wid) && (unscoped(wid) || nodePlaced(wid, id)) && authorNew(request.resource.data);
         allow delete: if canManage(wid) && inScope(wid, resource.data);
         // The operator rule, the core of the product: an operator may change the STATUS of a task assigned to
         // them, and nothing else on it, and nothing on anyone else's.
-        allow update: if (canManage(wid) && (unscoped(wid) || (inScope(wid, resource.data) && (
+        allow update: if (canManage(wid) && authorKept(request.resource.data, resource.data) && (unscoped(wid) || (inScope(wid, resource.data) && (
             (request.resource.data.get('anc', []) == resource.data.get('anc', [])
               && request.resource.data.get('parentId', '') == resource.data.get('parentId', ''))
             || nodePlaced(wid, id)))))
