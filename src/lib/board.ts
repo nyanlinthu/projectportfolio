@@ -261,7 +261,8 @@ export function displayLayout(focus: BoardNode, kids: ChildMap, wrap = COMPACT_M
   const open = base.filter((c) => !c.collapsed && (kids.get(c.id)?.length ?? 0) > 0).sort((a, b) => a.y - b.y || a.x - b.x || a.createdAt - b.createdAt)
   // with something unfolded, the open card's children become one tidy row (each branch under its own card, never
   // interleaved with a neighbour's); folded back, every card returns to where it was placed
-  if (open.length) return { ...out, ...tidyRow(base, Math.min(...base.map((c) => c.x)), Math.min(...base.map((c) => c.y)), kids, wrap).pos }
+  // A task opened as its own board (a sub-milestone and its tasks) always reads as a tidy tree under it.
+  if (open.length || (focus.kind === 'task' && base.length)) return { ...out, ...placeBranch(focus, { x: focus.x, y: focus.y }, kids, wrap).pos }
   for (const e of open) {
     const at = out[e.id]
     const br = placeBranch(e, at, kids, wrap)
@@ -336,9 +337,13 @@ export function laneLayout(focus: BoardNode, kids: ChildMap, wrap = COMPACT_MAX,
   for (const name of names) {
     const mine = order(cs.filter((c) => inLane(c, name, names)))
     let y = top + HEAD
-    if (mine.some((c) => !c.collapsed && (kids.get(c.id)?.length ?? 0) > 0)) {
-      // a lane with an unfolded card: its cards in one tidy row, each branch in its own column under its card
-      const t = tidyRow(mine, left0, y, kids, wrap)
+    if (mine.length && (focus.kind === 'task' || mine.some((c) => !c.collapsed && (kids.get(c.id)?.length ?? 0) > 0))) {
+      // a lane with an unfolded card (or a task opened as its own board): one tidy row centred under the open card,
+      // each branch in its own column under its card
+      const t0 = tidyRow(mine, 0, y, kids, wrap)
+      const lo = Math.min(...mine.map((c) => t0.pos[c.id].x)), hi = Math.max(...mine.map((c) => t0.pos[c.id].x + cardWidth(c)))
+      const dx = Math.round(focus.x + cardWidth(focus) / 2 - (lo + hi) / 2)
+      const t = { pos: Object.fromEntries(Object.entries(t0.pos).map(([id, p]) => [id, { x: p.x + dx, y: p.y }])), bottom: t0.bottom }
       Object.assign(out, t.pos); for (const c of mine) tidied.add(c.id)
       y = t.bottom + LANE_CARD_MAX + LANE_GAP
     } else for (let r = 0; r < mine.length; r += wrap) {
@@ -423,8 +428,8 @@ export const BRANCH_W = 250 // a little wider than a slot, so neighbouring + and
 /**
  * An unfolded card's branch, laid out as a tidy tree: its children in one row centred under it, each child given as
  * much width as its own open branch needs, so sibling branches sit side by side and never overlap or interleave
- * (an open sub-milestone's tasks hang directly under it, in its own column). Only a long row of plain cards with
- * nothing open under them wraps into a `wrap`-wide grid. Derived for display; nothing is stored.
+ * (an open sub-milestone's tasks hang directly under it, in its own column). Always one row (a wrapped grid made the
+ * second row's lines cross the first's). Derived for display; nothing is stored.
  */
 function placeBranch(e: BoardNode, at: { x: number; y: number }, kids: ChildMap, wrap: number): { pos: Record<string, { x: number; y: number }>; depth: number } {
   const pos: Record<string, { x: number; y: number }> = {}
@@ -435,7 +440,8 @@ function placeBranch(e: BoardNode, at: { x: number; y: number }, kids: ChildMap,
     return [...all].sort((a, b) => (dated ? byDate(kids)(a, b) : 0) || a.y - b.y || a.x - b.x || a.title.localeCompare(b.title) || a.createdAt - b.createdAt)
   }
   const open = (n: BoardNode): boolean => !n.collapsed && (kids.get(n.id)?.length ?? 0) > 0
-  const grid = (n: BoardNode): boolean => { const cs = kids.get(n.id) ?? []; return cs.length > wrap && !cs.some(open) }
+  // never a wrapped grid inside a branch: a second row puts its drops through the first row's (crossing lines)
+  const grid = (_n: BoardNode): boolean => false
   const widthMemo = new Map<string, number>()
   const width = (n: BoardNode): number => {
     if (widthMemo.has(n.id)) return widthMemo.get(n.id)!
@@ -445,6 +451,7 @@ function placeBranch(e: BoardNode, at: { x: number; y: number }, kids: ChildMap,
     return w
   }
   let bottom = at.y
+  // positions are left edges; children are centred on their parent's centre using each card's real width
   const place = (n: BoardNode, nAt: { x: number; y: number }): void => {
     const cs = order(n), y = nAt.y + LEVEL_H + 30
     if (grid(n)) {
@@ -453,10 +460,10 @@ function placeBranch(e: BoardNode, at: { x: number; y: number }, kids: ChildMap,
       return
     }
     const total = cs.reduce((a, c) => a + width(c), 0)
-    let left = nAt.x - total / 2 + BRANCH_W / 2
+    let left = nAt.x + cardWidth(n) / 2 - total / 2
     for (const c of cs) {
       const w = width(c)
-      pos[c.id] = { x: left + (w - BRANCH_W) / 2, y }
+      pos[c.id] = { x: Math.round(left + w / 2 - cardWidth(c) / 2), y }
       bottom = Math.max(bottom, y)
       left += w
       if (open(c)) place(c, pos[c.id])
@@ -481,6 +488,9 @@ export function tidyRow(cards: BoardNode[], left: number, y: number, kids: Child
   for (const [id, p] of Object.entries(br.pos)) { pos[id] = { x: p.x + dx, y: p.y }; bottom = Math.max(bottom, p.y) }
   return { pos, bottom }
 }
+
+/** A card's drawn width (App.css: .wb-card 190px, .wb-card.wb-task 174px). Change them together. */
+export const cardWidth = (n: Pick<BoardNode, 'kind'>): number => (n.kind === 'task' ? 174 : 190)
 
 /** Cards in one row at most this many across; more wrap into a grid (Tidy, revealed branches, a card opened up). */
 export const COMPACT_MAX = 5

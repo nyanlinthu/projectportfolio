@@ -319,11 +319,11 @@ export default function Whiteboard(): JSX.Element {
   useEffect(() => { useElementStore.getState().prune(new Set(Object.keys(nodes))) }, [nodes, elements])
   const editorParent = editor && visible.has(editor.parentId) ? editor.parentId : null
   const connections = useMemo(() => [
-    // Inside a task, everything on the board is already under it: no line from the task to each sub-task.
-    ...list.filter((n) => n.parentId && visible.has(n.parentId) && !(focus.kind === 'task' && n.parentId === focus.id))
-      .map((n) => ({ fromId: n.parentId as string, toId: n.id, color: hl.get(n.id), dim: hl.size > 0 && !hl.has(n.id) })),
+    // every card hangs from its parent by a line, the open card included (a sub-milestone opened as its own board too)
+    ...list.filter((n) => n.parentId && visible.has(n.parentId))
+      .map((n) => ({ fromId: n.parentId as string, toId: n.id, color: hl.get(n.id), dim: !!branchSet && !branchSet.has(n.id) })),
     // while a card is being named, a dashed line shows where it will hang
-    ...(editorParent && !(focus.kind === 'task' && editorParent === focus.id) ? [{ fromId: editorParent, toId: NEW_CARD_ID, kind: 'dep' as const }] : []),
+    ...(editorParent ? [{ fromId: editorParent, toId: NEW_CARD_ID, kind: 'dep' as const }] : []),
   ], [list, visible, hl, editorParent, focus.kind, focus.id])
   const positions = useMemo(() => Object.fromEntries(list.map((n) => [n.id, disp[n.id] ?? { x: n.x, y: n.y }])), [list, disp])
   const operators = useMemo(() => [...new Set(all.map((n) => n.assignee).filter((a): a is string => !!a))].sort(), [all])
@@ -579,6 +579,14 @@ export default function Whiteboard(): JSX.Element {
     const tick = (): void => { window.dispatchEvent(new Event(CANVAS_DRAG_EVENT)); if (performance.now() - t0 < Math.max(GLIDE_MS, BRANCH_MS + BRANCH_STEP * BRANCH_STEPS) + 80) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
   }, [])
+  // Coming back to the tree (another view, another board, reload, back/forward): no branch is focused, and the lines
+  // are measured again once the cards have landed where the layout puts them.
+  useEffect(() => {
+    setBranch(null)
+    if (viewMode !== 'tree') return
+    const t = [80, 400, 900].map((ms) => window.setTimeout(pulseLines, ms))
+    return () => t.forEach((x) => window.clearTimeout(x))
+  }, [viewMode, focus.id, page, pulseLines])
 
   // Dragging a card carries the cards under it (see moveNode). Notes, tables and everything else on the board
   // stay where they are: they are things in their own right, not attachments of a card.
@@ -1240,7 +1248,7 @@ export default function Whiteboard(): JSX.Element {
               const from = n.id !== focus.id && n.parentId !== focus.id && n.parentId ? disp[n.parentId] : undefined
               const at = disp[n.id]
               return (
-              <div key={n.id} className={`wb-node${hl.has(n.id) ? ' is-hl' : hl.size && n.id !== focus.id ? ' is-dim' : ''}${from && at ? ' is-born' : ''}${branchSet && !branchSet.has(n.id) ? ' is-faded' : ''}`} data-canvas-id={n.id} data-rel-id={n.id} onPointerDownCapture={() => raise(n.id)}
+              <div key={n.id} className={`wb-node${hl.has(n.id) ? ' is-hl' : ''}${from && at ? ' is-born' : ''}${branchSet && !branchSet.has(n.id) ? ' is-faded' : ''}`} data-canvas-id={n.id} data-rel-id={n.id} onPointerDownCapture={() => raise(n.id)}
                 style={{ left: at?.x ?? n.x, top: at?.y ?? n.y, '--z': n.z ?? 0, '--hl': hl.get(n.id),
                   ...(from && at ? { '--fx': `${from.x - at.x}px`, '--fy': `${from.y - at.y}px`, '--i': bornRank.get(n.id) ?? 0 } : {}) } as React.CSSProperties}>
                 <BoardCard node={disp[n.id] ? { ...n, x: disp[n.id].x, y: disp[n.id].y } : n} view={board.view(n)} selected={selectedId === n.id || connectFrom === n.id}
