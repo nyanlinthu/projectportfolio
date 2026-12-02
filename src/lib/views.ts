@@ -76,9 +76,28 @@ export function boardLanes(focus: BoardNode, nodes: Record<string, BoardNode>, k
   }
   return [...lanes.values()]
 }
+/**
+ * A milestone lane split by sub-milestone: a task directly under the milestone that has tasks of its own is a
+ * sub-milestone, and the leaf tasks under it are its group. Leaf tasks hanging straight from the milestone are the
+ * ungrouped rest (`loose`). Counts are leaf tasks only, the same ones the columns show.
+ */
+export interface SubGroup { id: string; title: string; tasks: BoardNode[]; done: number }
+export function subMilestones(lane: BoardLane, nodes: Record<string, BoardNode>): { loose: BoardNode[]; groups: SubGroup[] } {
+  const groups = new Map<string, SubGroup>(), loose: BoardNode[] = []
+  for (const t of lane.tasks) {
+    let top: BoardNode = t
+    for (let i = 0; i < 60 && top.parentId && nodes[top.parentId]?.kind === 'task'; i++) top = nodes[top.parentId]
+    if (top.id === t.id) { loose.push(t); continue }
+    const g = groups.get(top.id) ?? { id: top.id, title: top.title, tasks: [], done: 0 }
+    g.tasks.push(t); if (t.status === 'done') g.done++
+    groups.set(top.id, g)
+  }
+  return { loose, groups: [...groups.values()].sort((a, b) => (nodes[a.id].x - nodes[b.id].x) || a.title.localeCompare(b.title)) }
+}
+
 /** The small line under a task on the board: where it belongs, at the level the lanes do not already show. */
-export const taskContext = (t: BoardNode, nodes: Record<string, BoardNode>, by: 'project' | 'milestone'): string =>
-  (by === 'project' ? ancestor(t, 'milestone', nodes)?.title : t.parentId && nodes[t.parentId]?.kind === 'task' ? nodes[t.parentId].title : '') ?? ''
+export const taskContext = (t: BoardNode, nodes: Record<string, BoardNode>, by: 'project' | 'milestone' | 'grouped'): string =>
+  by === 'grouped' ? '' : (by === 'project' ? ancestor(t, 'milestone', nodes)?.title : t.parentId && nodes[t.parentId]?.kind === 'task' ? nodes[t.parentId].title : '') ?? ''
 
 // ---- timeline -----------------------------------------------------------------------------------------------------
 export interface TimelineRow {

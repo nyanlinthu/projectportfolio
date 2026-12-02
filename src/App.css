@@ -1197,3 +1197,11 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-collapse:not(.is-open) .wb-collapse-in { visibility: hidden; transition: visibility 0s .28s; }
 .wb-vlane-head > i, .wb-vsub-head > i, .wb-vgroup > i { display: inline-block; transition: transform .2s; }
 @media (prefers-reduced-motion: reduce) { .wb-collapse { transition: none; } }
+
+/* Board by milestone: a sub-milestone (a parent task) groups its leaf tasks, with a done/total count and a bar */
+.wb-vsub.is-submilestone > .wb-vsub-head { align-items: center; flex-wrap: wrap; row-gap: 2px; padding-right: 10px; }
+.wb-vsub.is-submilestone > .wb-vsub-head b { flex: 1 1 140px; min-width: 0; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-vsub-bar { flex: 0 0 72px; height: 5px; border-radius: 3px; background: rgba(245,239,226,.12); overflow: hidden; }
+.wb-vsub-bar s { display: block; height: 100%; background: #92A524; text-decoration: none; }
+.wb-vsub-head.is-static { cursor: default; }
+.wb-vsub.is-loose .wb-vsub-head b { color: var(--gray); }

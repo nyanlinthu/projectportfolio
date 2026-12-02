@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useCanvasDrag } from 'canvas-kit'
 import { BoardView, ChildMap, KIND_LABEL, nextChildSpot, todayYmd } from '@/lib/board'
 import { topZ } from '@/lib/stack'
-import { BoardAxis, BoardColumnDef, boardLanes, dayOf, taskContext, timelineRows, TimelineRow, ymdOf } from '@/lib/views'
+import { BoardAxis, BoardColumnDef, BoardLane, boardLanes, subMilestones, dayOf, taskContext, timelineRows, TimelineRow, ymdOf } from '@/lib/views'
 import { useBoardStore } from '@/store/useBoardStore'
 import { actualSpan, linkPatch, plannedSpan } from '@/lib/dates'
 import { BoardNode, NodeKind } from '@/types'
@@ -152,7 +152,36 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
     setDraft((d) => ({ ...d, [key]: '' }))
   }
 
-  const cells = (l: { id: string; tasks: BoardNode[] }, ctx: 'project' | 'milestone'): JSX.Element => (
+  // by milestone: inside each milestone, one foldable group per sub-milestone (a parent task), then the loose tasks
+  const milestoneCells = (l: BoardLane): JSX.Element => {
+    const { loose, groups } = subMilestones(l, nodes)
+    if (!groups.length) return cells(l, 'milestone')
+    return (
+      <>
+        {groups.map((g) => {
+          const pct = g.tasks.length ? Math.round((g.done / g.tasks.length) * 100) : 0, fid = `sm:${g.id}`
+          return (
+            <div key={g.id} className="wb-vsub is-submilestone">
+              <button className="wb-vsub-head" onClick={() => toggle(fid)} aria-expanded={!folded.has(fid)}>
+                <i>{folded.has(fid) ? '▸' : '▾'}</i><b title={g.title}>{g.title}</b>
+                <em>{g.done}/{g.tasks.length}</em>
+                <span className="wb-vsub-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><s style={{ width: `${pct}%` }} /></span>
+              </button>
+              <Fold open={!folded.has(fid)}>{cells({ id: g.id, tasks: g.tasks }, 'grouped')}</Fold>
+            </div>
+          )
+        })}
+        {loose.length > 0 && (
+          <div className="wb-vsub is-loose">
+            <div className="wb-vsub-head is-static"><b>Not in a sub-milestone</b><em>{loose.length}</em></div>
+            {cells({ id: l.id, tasks: loose }, 'milestone')}
+          </div>
+        )}
+        {!loose.length && canEdit && cells({ id: l.id, tasks: [] }, 'milestone')}
+      </>
+    )
+  }
+  const cells = (l: { id: string; tasks: BoardNode[] }, ctx: 'project' | 'milestone' | 'grouped'): JSX.Element => (
     <div className="wb-vlane-cells">
       {columns.map((c, ci) => (
         <div key={c.id} className="wb-vcell" style={{ width: COL_W }}>
@@ -261,7 +290,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
                 <Fold open={!folded.has(m.id)}>{cells(m, 'milestone')}</Fold>
               </div>
             ))
-            : cells(l, by))}</Fold>
+            : by === 'milestone' ? milestoneCells(l) : cells(l, by))}</Fold>
         </section>
           </Fold>,
         ]
