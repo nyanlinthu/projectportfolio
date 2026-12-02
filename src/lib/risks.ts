@@ -6,8 +6,8 @@ import { splitLinks } from '@/lib/links'
  * read this). A table is a risk register when its title says "Risk" and it has a link column named
  * "Mitigation task" and/or "Affects". Every task linked from an OPEN row (Status is not Closed) carries that risk.
  *
- * Signal: a High-impact open risk whose mitigation task is overdue, or has not started although its planned start
- * is within 7 days (or past). Those are what project_health and the header count.
+ * Signal: a High-impact open risk whose mitigation task is overdue, or has not started 7 days after its planned
+ * start. Those are what project_health and the header count.
  */
 export interface Risk {
   tableId: string; rowId: string; risk: string; probability: string; impact: string; trigger: string; response: string
@@ -23,7 +23,7 @@ export function openRisks(elements: BoardElement[]): Risk[] {
   const out: Risk[] = []
   for (const t of elements) {
     if (!isRiskRegister(t)) continue
-    const c = { risk: t.columns[0]?.id, p: col(t, 'probability'), i: col(t, 'impact'), trig: col(t, 'trigger to watch'), resp: col(t, 'response') ?? col(t, 'contingency'),
+    const c = { risk: t.columns[0]?.id, p: col(t, 'probability'), i: col(t, 'impact'), trig: col(t, 'trigger to watch'), resp: col(t, 'if it happens') ?? col(t, 'contingency') ?? col(t, 'response'),
       st: col(t, 'status'), mit: t.columns.find((x) => x.type === 'link' && x.name.trim().toLowerCase() === MITIGATION)?.id,
       aff: t.columns.find((x) => x.type === 'link' && x.name.trim().toLowerCase() === AFFECTS)?.id }
     for (const r of t.rows) {
@@ -47,8 +47,11 @@ export function risksByTask(elements: BoardElement[], nodes: Record<string, Boar
 const DAY = 86_400_000
 const dayOf = (ymd: string): number => Math.round(Date.parse(`${ymd}T00:00:00Z`) / DAY)
 
+/** A task past its planned finish and not done (the red in the mitigation cell and the sheet). */
+export const isOverdue = (t: Pick<BoardNode, 'end' | 'status'>, today: string): boolean => !!t.end && t.status !== 'done' && t.end < today
+
 export interface RiskSignal { risk: Risk; task: BoardNode; why: 'overdue' | 'not started' }
-/** High-impact open risks whose mitigation task is overdue, or not started within 7 days of its planned start. */
+/** High-impact open risks whose mitigation task is overdue, or still not started 7+ days after its planned start. */
 export function riskSignals(elements: BoardElement[], nodes: Record<string, BoardNode>, today: string, under?: (id: string) => boolean): RiskSignal[] {
   const out: RiskSignal[] = []
   for (const r of openRisks(elements)) {
@@ -56,8 +59,8 @@ export function riskSignals(elements: BoardElement[], nodes: Record<string, Boar
     for (const id of r.mitigation) {
       const t = nodes[id]
       if (!t || t.kind !== 'task' || t.status === 'done' || (under && !under(id))) continue
-      if (t.end && t.end < today) out.push({ risk: r, task: t, why: 'overdue' })
-      else if ((t.status ?? 'backlog') === 'backlog' && t.start && dayOf(t.start) - dayOf(today) <= 7) out.push({ risk: r, task: t, why: 'not started' })
+      if (isOverdue(t, today)) out.push({ risk: r, task: t, why: 'overdue' })
+      else if ((t.status ?? 'backlog') === 'backlog' && t.start && dayOf(today) - dayOf(t.start) >= 7) out.push({ risk: r, task: t, why: 'not started' })
     }
   }
   return out

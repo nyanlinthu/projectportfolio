@@ -167,6 +167,41 @@ test('moving a date moves what waits on it, as one revertable change', async () 
   await c.close()
 })
 
+test('column tools and a risk register on the work', async () => {
+  const { c, call } = await connect(mint('man@example.com'))
+  const tid = (await call('add_plan', { project_id: 'p1', template: 'risks' })).json.result.id
+  const cols = async () => (await db.doc(`workspaces/w-test/elements/${tid}`).get()).data().columns.map((x) => x.name)
+  // remove, add (placed after a named column, with options), rename; each logged and revertable
+  const rm = (await call('remove_column', { table_id: tid, name: 'Mitigation task' })).json
+  assert.ok(rm.change_id && !(await cols()).includes('Mitigation task'), JSON.stringify(rm))
+  const ad = (await call('add_column', { table_id: tid, name: 'Mitigation task', type: 'link', after: 'Status' })).json
+  assert.ok(ad.change_id, JSON.stringify(ad))
+  const names = await cols()
+  assert.equal(names[names.indexOf('Status') + 1], 'Mitigation task')
+  const sel = (await call('add_column', { table_id: tid, name: 'Phase', type: 'select', options: ['Plan', 'Build'] })).json
+  assert.deepEqual((await db.doc(`workspaces/w-test/elements/${tid}`).get()).data().columns.at(-1).options.map((o) => o.name), ['Plan', 'Build'])
+  assert.ok((await call('add_column', { table_id: tid, name: 'phase', type: 'text' })).isError, 'duplicate name refused')
+  assert.ok((await call('add_column', { table_id: tid, name: 'X', type: 'nope' })).isError)
+  const rn = (await call('rename_column', { table_id: tid, name: 'Phase', new_name: 'Stage' })).json
+  assert.ok((await cols()).includes('Stage'))
+  assert.ok((await call('revert_change', { change_id: rn.change_id })).json.reverted)
+  assert.ok((await cols()).includes('Phase') && !(await cols()).includes('Stage'))
+  assert.ok((await call('revert_change', { change_id: sel.change_id })).json.reverted)
+  assert.ok(!(await cols()).includes('Phase'))
+  assert.ok((await call('rename_column', { table_id: tid, name: 'Nope', new_name: 'Y' })).isError)
+  // a High-impact open risk whose mitigation task is overdue shows in project_health; link cells take many ids
+  await call('update_work_item', { id: 't4', start: '2026-01-01', end: '2026-01-05' })
+  await call('table_add_row', { table_id: tid, values: { Risk: 'Vendor slips', Impact: 'High', 'Mitigation task': 't4, t3' } })
+  const got = (await call('get_item', { id: tid })).json
+  const row = got.rows.find((r) => r.values.Risk === 'Vendor slips')
+  assert.deepEqual(row.values['Mitigation task'].map((x) => x.id), ['t4', 't3'])
+  assert.ok(row.values['Mitigation task'].every((x) => x.title && x.title !== 'Deleted'), JSON.stringify(row.values))
+  const h = (await call('project_health', { root_id: 'p1' })).json
+  assert.ok(h.risk_signals.some((s) => s.risk === 'Vendor slips' && s.mitigation_task.id === 't4' && s.why === 'overdue'), JSON.stringify(h.risk_signals))
+  await call('delete_element', { id: tid })
+  await c.close()
+})
+
 test('render_view returns a PNG of the real board', { skip: !process.env.PP_TEST_RENDER }, async () => {
   const { c } = await connect(mint('man@example.com'))
   for (const view of ['tree', 'timeline']) {

@@ -1269,3 +1269,4 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-linkdue { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--gray); font: 600 10px var(--mono); }
 .wb-linkdue i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .wb-linkdue.is-late { color: #E5736B; }
+.wb-linkdue b { font-weight: 600; color: var(--cream); margin-right: 4px; } .wb-risk dd .wb-linkdue { margin: 0 8px 0 0; font-size: 12px; }

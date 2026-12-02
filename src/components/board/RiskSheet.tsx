@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { risksByTask, type Risk } from '@/lib/risks'
+import { isOverdue, risksByTask, type Risk } from '@/lib/risks'
+import { STATUSES, todayYmd } from '@/lib/board'
 import { useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import type { BoardElement, BoardNode } from '@/types'
@@ -23,12 +24,21 @@ export function RiskChip({ taskId }: { taskId: string }): JSX.Element | null {
   if (!n) return null
   return (
     <button className="wb-riskchip" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); useRiskSheet.getState().open(taskId) }}
-      aria-label={`${n} open risk${n === 1 ? '' : 's'} on this task`} title="Open risks on this task">⚠ {n > 1 ? `${n} risks` : 'risk'}</button>
+      aria-label={`${n} open risk${n === 1 ? '' : 's'} on this task`} title="Open risks on this task">⚠ {n} risk{n > 1 ? 's' : ''}</button>
   )
 }
 
 /** One line for a timeline bar's tooltip. */
 export const riskNote = (risks: Risk[] | undefined): string => (risks?.length ? `\n⚠ ${risks.length} open risk${risks.length === 1 ? '' : 's'}: ${risks.map((r) => r.risk).join('; ')}` : '')
+
+/** A linked task's status dot and due date, red when overdue: the risk table's mitigation cell and the sheet. */
+export function TaskDue({ id, withTitle }: { id: string; withTitle?: boolean }): JSX.Element | null {
+  const t = useBoardStore((s) => s.nodes[id])
+  if (!t || t.kind !== 'task') return null
+  const color = STATUSES.find((x) => x.id === (t.status ?? 'backlog'))?.color
+  const late = isOverdue(t, todayYmd())
+  return <span className={`wb-linkdue ${late ? 'is-late' : ''}`} title={`${t.status ?? 'backlog'}${t.end ? ` · due ${t.end}` : ''}${late ? ' · overdue' : ''}`}><i style={{ background: color }} />{withTitle && <b>{t.title}</b>}{t.end ? t.end.slice(5).replace('-', '/') : '—'}{late ? ' late' : ''}</span>
+}
 
 export default function RiskSheet(): JSX.Element | null {
   const taskId = useRiskSheet((s) => s.taskId)
@@ -49,6 +59,7 @@ export default function RiskSheet(): JSX.Element | null {
               <dt>Probability × impact</dt><dd><i className={`is-${r.probability.toLowerCase()}`}>{r.probability || '—'}</i> × <i className={`is-${r.impact.toLowerCase()}`}>{r.impact || '—'}</i></dd>
               {r.trigger && <><dt>Trigger to watch</dt><dd>{r.trigger}</dd></>}
               {r.response && <><dt>Contingency</dt><dd>{r.response}</dd></>}
+              <dt>Mitigation task</dt><dd>{r.mitigation.length ? r.mitigation.map((k) => <TaskDue key={k} id={k} withTitle />) : '—'}</dd>
               <dt>Status</dt><dd>{r.status || 'Open'}{r.mitigation.includes(taskId) ? ' · this task is the mitigation' : ''}</dd>
             </dl>
           </article>

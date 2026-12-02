@@ -56,7 +56,7 @@ export const TEMPLATES: Template[] = [
     hint: 'What could go wrong (or right), how likely, how bad, and what is being done.',
     columns: [{ name: 'Risk', type: 'text' }, { name: 'Probability', type: 'select', options: HML }, { name: 'Impact', type: 'select', options: HML },
       { name: 'Strategy', type: 'select', options: ['Escalate', 'Avoid', 'Mitigate', 'Transfer', 'Accept'] },
-      { name: 'Owner', type: 'person' }, { name: 'Trigger to watch', type: 'text' }, { name: 'Response', type: 'text' },
+      { name: 'Owner', type: 'person' }, { name: 'Trigger to watch', type: 'text' }, { name: 'If it happens', type: 'text' },
       { name: 'Status', type: 'status', options: ['Watching', 'Occurred', 'Closed'] }, { name: 'Mitigation task', type: 'link' }, { name: 'Affects', type: 'link' }] },
   { id: 'changes', title: 'Change log', area: 'Integration', domain: 'Delivery', starter: true,
     hint: 'Every requested change to scope, schedule or cost, and what was decided.',
