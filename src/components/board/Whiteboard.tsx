@@ -1166,12 +1166,12 @@ export default function Whiteboard(): JSX.Element {
             const at = pasteSpot()
             setSelectedEl(useElementStore.getState().add({ kind: 'link', scopeId, z: topZ(), x: at.x - 90, y: at.y - 20, key: h.key, title: h.title }))
           }} />
-        {editable && treeView && !page && list.length > 2 && <button className="wb-tidy" onClick={onTidy}>{undoTidy ? 'Undo' : 'Reset'}</button>}
-        {editable && treeView && !page && list.length > 2 && <>
+        {editable && treeView && !page && list.length > 2 && <div className="wb-foldbtns" role="group" aria-label="Tree layout">
+          <button className="wb-tidy" onClick={onTidy}>{undoTidy ? 'Undo' : 'Reset'}</button>
           <button className="wb-tidy" onClick={() => onFoldLevel('task')} title="Fold away the tasks (in the project you last touched)">− Tasks</button>
           <button className="wb-tidy" onClick={() => onFoldLevel('milestone')} title="Fold away the milestones (in the project you last touched)">− Milestones</button>
-          {foldables.length > 0 && <button className="wb-tidy" onClick={onExpandAll} title={allOpen ? 'Fold every level back' : 'Unfold every level: milestones, sub-milestones, tasks, sub-tasks'}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
-        </>}
+          {foldables.length > 0 && <button className="wb-tidy wb-expandall" onClick={onExpandAll} title={allOpen ? 'Fold every level back' : 'Unfold every level: milestones, sub-milestones, tasks, sub-tasks'}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
+        </div>}
         {!page && <span className="wb-top-stat" style={{ color: focusView.color }}>
           <i style={{ background: focusView.color }} />
           {focus.kind === 'task' ? (focusView.leaf ? focusView.label : `${focusView.pct}%`)

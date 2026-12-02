@@ -92,7 +92,7 @@ export function subMilestones(lane: BoardLane, nodes: Record<string, BoardNode>)
     g.tasks.push(t); if (t.status === 'done') g.done++
     groups.set(top.id, g)
   }
-  return { loose, groups: [...groups.values()].sort((a, b) => (nodes[a.id].x - nodes[b.id].x) || a.title.localeCompare(b.title)) }
+  return { loose, groups: [...groups.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })) }
 }
 
 /** The small line under a task on the board: where it belongs, at the level the lanes do not already show. */

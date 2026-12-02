@@ -1227,3 +1227,9 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 /* Branch focus: the rest of the tree steps back but stays tappable */
 .wb-node.is-faded { opacity: .35; transition: opacity .22s ease; }
 .wb-node { transition: opacity .22s ease; }
+/* the tree's layout buttons: one strip; on a phone it scrolls sideways instead of pushing past the screen edge */
+.wb-foldbtns { display: flex; gap: 6px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.wb-foldbtns::-webkit-scrollbar { display: none; }
+.wb-foldbtns .wb-tidy { flex: none; }
+@media (max-width: 640px) { .wb-foldbtns { flex: 0 0 112px; max-width: 112px; } .wb-foldbtns .wb-tidy { padding-left: 9px; padding-right: 9px; } }
+.wb-foldbtns .wb-expandall { order: -1; }
