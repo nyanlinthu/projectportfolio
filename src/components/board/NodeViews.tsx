@@ -287,7 +287,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
                   <i>{folded.has(m.id) ? '▸' : '▾'}</i><b>{m.title}</b>
                   <em>{columns.map((c) => count(m.tasks, c)).join(' · ')}</em>
                 </button>
-                <Fold open={!folded.has(m.id)}>{cells(m, 'milestone')}</Fold>
+                <Fold open={!folded.has(m.id)}>{milestoneCells(m)}</Fold>
               </div>
             ))
             : by === 'milestone' ? milestoneCells(l) : cells(l, by))}</Fold>

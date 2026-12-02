@@ -1216,10 +1216,12 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-due { color: var(--gray); }
 .wb-due.is-late { color: #E5736B; }
 .wb-ini { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(245,239,226,.12); color: var(--cream); }
-@media (max-width: 420px) { .wb-pillrow .wb-due { display: none; } }
+@media (max-width: 420px) { .wb-kicker .wb-due { display: none; } }
+.wb-kicker .wb-due { margin-left: auto; }
+.wb-pillrow { flex-wrap: nowrap; } .wb-pillrow .wb-facts { flex-wrap: nowrap; }
 
 /* Sub-milestones: a grouping, read as such: own chip colour, a bigger card, the progress bar up front */
-.wb-card.is-sub { --accent: #B39DDB; min-width: 200px; padding-top: 12px; padding-bottom: 12px; border-color: color-mix(in srgb, #B39DDB 55%, transparent); }
+.wb-card.is-sub { --accent: #B39DDB; padding-top: 12px; padding-bottom: 12px; border-color: color-mix(in srgb, #B39DDB 55%, transparent); }
 .wb-card.is-sub .wb-kind { color: #B39DDB; }
 .wb-card.is-sub .wb-title { font-size: 1.06em; font-weight: 600; }
 .wb-card.is-sub .wb-bar { height: 7px; }

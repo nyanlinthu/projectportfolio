@@ -86,6 +86,7 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
           </button>
         )}
         {(!isTask || sub) && view.total > 0 && <span>{view.done}/{view.total}</span>}
+        {isTask && !sub && node.end && <span className={`wb-due ${late ? 'is-late' : ''}`} title={late ? 'Past its planned finish' : 'Planned finish'}>due {shortDate(node.end)}</span>}
       </div>
       <div className="wb-title">{node.title}</div>
 
@@ -103,7 +104,6 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
         </button>
         <span className="wb-facts">
           {prio && <span className="wb-prio" style={{ color: prio.color, borderColor: prio.color }}>{prio.name}</span>}
-          {node.end && <span className={`wb-due ${late ? 'is-late' : ''}`} title={late ? 'Past its planned finish' : 'Planned finish'}>due {shortDate(node.end)}</span>}
           {node.assignee && <span className="wb-ini" title={node.assignee}>{initials(node.assignee)}</span>}
         </span>
         <AddedBy node={node} />

@@ -211,12 +211,16 @@ export default function Whiteboard(): JSX.Element {
   const fadedRef = useRef<Set<string>>(new Set())
   const branchSet = useMemo(() => {
     if (!branch || !nodes[branch] || !visible.has(branch)) return null
-    const out = new Set<string>()
-    for (let n: BoardNode | undefined = nodes[branch]; n; n = n.parentId ? nodes[n.parentId] : undefined) { out.add(n.id); if (n.id === focus.id) break }
-    const walk = (id: string): void => { for (const c of board.kids.get(id) ?? []) { if (!visible.has(c.id)) continue; out.add(c.id); walk(c.id) } }
-    walk(branch)
+    // every branch that is open stays bright (each unfolded card, its path up to the open card, what it shows);
+    // only cards outside all of them fade
+    const out = new Set<string>([focus.id])
+    const opened = list.filter((n) => n.id !== focus.id && !n.collapsed && (board.kids.get(n.id)?.length ?? 0) > 0)
+    for (const o of opened) {
+      for (let n: BoardNode | undefined = o; n; n = n.parentId ? nodes[n.parentId] : undefined) { out.add(n.id); if (n.id === focus.id) break }
+      for (const c of board.kids.get(o.id) ?? []) if (visible.has(c.id)) out.add(c.id)
+    }
     return out
-  }, [branch, nodes, visible, board, focus.id])
+  }, [branch, nodes, visible, board, focus.id, list])
   fadedRef.current = branchSet ? new Set(list.filter((n) => !branchSet.has(n.id)).map((n) => n.id)) : new Set()
   // the detail can show any card in the open branch, even one folded away (picked from its parent's list)
   const underFocus = (id: string): boolean => { for (let n = nodes[id]; n; n = n.parentId ? nodes[n.parentId] : undefined as unknown as BoardNode) if (n.id === focus.id) return true; return false }
@@ -689,7 +693,8 @@ export default function Whiteboard(): JSX.Element {
   }, [])
   const onTap = useCallback((id: string) => {
     lastTouched.current = id
-    setBranch((b) => (b && fadedRef.current.has(id) ? id : b))
+    // a faded card: tapping it unfolds it (if it has something under it) and focuses it
+    if (fadedRef.current.has(id)) { setBranch(id); if (useBoardStore.getState().nodes[id] && childMap(useBoardStore.getState().nodes).get(id)?.length) toggleFoldRef.current(id); return }
     if (toolRef.current === 'connect') { pickForArrow(id); return }
     // Cmd/Ctrl-click or a long press picks the card into the group instead of opening it
     if (pickModifier()) { pick(id); return }
