@@ -97,7 +97,7 @@ test('delete takes its board with it, and revert brings both back', async () => 
 })
 
 test('move_work_item, delete_element, move_element: rules, anc, revert', async () => {
-  const { call } = await connect(mint('man@example.com'))
+  const { c, call } = await connect(mint('man@example.com'))
   const anc = async (col, id) => (await db.doc(`workspaces/w-test/${col}/${id}`).get()).data()?.anc
   const m2 = (await call('add_work_item', { parent_id: 'p1', title: 'Build' })).json.result.id
   const note = (await call('add_note', { on_board_of: 't3', text: 'on t3 board' })).json.result.id
@@ -143,6 +143,7 @@ test('move_work_item, delete_element, move_element: rules, anc, revert', async (
   // the workflow's arrows are elbows, and its lanes are sized to the steps
   assert.equal((await db.doc(`workspaces/w-test/elements/${wf.arrow_ids[0]}`).get()).data().route, 'orthogonal')
   await call('delete_work_item', { id: m2 }); await call('delete_work_item', { id: sub })
+  await c.close()
 })
 
 test('render_view returns a PNG of the real board', { skip: !process.env.PP_TEST_RENDER }, async () => {

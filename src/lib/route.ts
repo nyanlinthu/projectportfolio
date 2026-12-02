@@ -1,4 +1,4 @@
-import { isOnPool } from '@/store/useElementStore'
+import { isOnPool } from '@/lib/swimlane'
 import type { BoardElement, ConnectorEl } from '@/types'
 
 /**

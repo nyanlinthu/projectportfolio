@@ -3,11 +3,10 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { ChecklistGroup } from 'canvas-kit'
 import { STORE_KEYS } from '@/lib/demo'
 import { withLiveScopes } from '@/lib/scope'
-import { BoardElement, KanbanCard, PageLink, PoolEl, PoolLane, TableColumn, TableRow } from '@/types'
+import { BoardElement, KanbanCard, PageLink, PoolLane, TableColumn, TableRow } from '@/types'
 
-/** Whether `e` sits on swimlane board `pool` (its top-left corner is inside the board): it moves with the board and goes when the board goes. */
-export const isOnPool = (pool: PoolEl, e: BoardElement): boolean =>
-  e.id !== pool.id && e.scopeId === pool.scopeId && e.kind !== 'connector' && e.x >= pool.x && e.y >= pool.y && e.x <= pool.x + pool.w && e.y <= pool.y + pool.h
+import { isOnPool } from '@/lib/swimlane'
+export { isOnPool }
 
 /** Everything sitting on swimlane board `pool`: what moves, and goes, with it. */
 export const poolFollowers = (pool: BoardElement, elements: BoardElement[]): BoardElement[] =>

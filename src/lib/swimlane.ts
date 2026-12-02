@@ -1,4 +1,9 @@
-import type { PoolEl, ShapeKind } from '@/types'
+import type { BoardElement, PoolEl, ShapeKind } from '@/types'
+
+/** Whether `e` sits on swimlane board `pool` (its top-left corner is inside the board): it moves with the board and goes when the board goes. */
+export const isOnPool = (pool: PoolEl, e: BoardElement): boolean =>
+  e.id !== pool.id && e.scopeId === pool.scopeId && e.kind !== 'connector' && e.x >= pool.x && e.y >= pool.y && e.x <= pool.x + pool.w && e.y <= pool.y + pool.h
+
 
 /**
  * Swimlane boards (pools) grow to hold what sits on them. One pure function, `fitPool`, is used by both the app
