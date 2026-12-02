@@ -85,6 +85,22 @@ export function diff(w: Loaded): Change[] {
   return out
 }
 
+/**
+ * Items whose stored `anc` is now wrong although their own fields did not change: everything on the boards of a
+ * work item that moved to another parent (and pages nested in them), or under an element that moved to another
+ * board. Added as changes with before === after, so commit restamps them and revert restamps them back.
+ */
+export function ancOnly(w: Loaded, changes: Change[]): Change[] {
+  if (!changes.some((c) => c.before && c.after && ((c.store === 'n' && (c.before as BoardNode).parentId !== (c.after as BoardNode).parentId) || (c.store === 'e' && (c.before as BoardElement).scopeId !== (c.after as BoardElement).scopeId)))) return []
+  const seen = new Set(changes.map((c) => c.store + c.id))
+  const nodesNow = useBoardStore.getState().nodes, elsNow = useElementStore.getState().elements
+  const out: Change[] = []
+  for (const id of Object.keys(nodesNow)) if (!seen.has('n' + id) && w.nodes[id] && !same(treeAnc(id, w.nodes), treeAnc(id, nodesNow))) out.push({ store: 'n', id, before: w.nodes[id], after: nodesNow[id] })
+  const was = new Map(w.elements.map((e) => [e.id, e]))
+  for (const e of elsNow) { const b = was.get(e.id); if (b && !seen.has('e' + e.id) && !same(elementAnc(b, w.nodes, w.elements), elementAnc(e, nodesNow, elsNow))) out.push({ store: 'e', id: e.id, before: b, after: e }) }
+  return out
+}
+
 const OPERATOR_KEYS = new Set(['status', 'updatedAt', 'actualStart', 'actualEnd'])
 /** The write half of firestore.rules, for a caller the rules cannot see (the admin SDK skips them). */
 export function authorize(c: Caller, changes: Change[]): void {

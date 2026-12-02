@@ -32,6 +32,16 @@ export const KIND_COLOR: Record<NodeKind, string> = { portfolio: '#C9A64B', proj
 /** What the + on a card creates. Tasks can nest (sub-tasks / work packages) to any depth. */
 export const childKind = (k: NodeKind): NodeKind => (k === 'portfolio' ? 'project' : k === 'project' ? 'milestone' : 'task')
 
+/** Why `n` cannot hang under `parent` (null = it can): kinds follow project > milestone > task > sub-task, and a
+ *  card never goes into its own branch. */
+export function reparentProblem(n: BoardNode, parent: BoardNode, nodes: Record<string, BoardNode>): string | null {
+  if (n.kind === 'portfolio') return 'The portfolio cannot be moved'
+  if (childKind(parent.kind) !== n.kind) return `A ${KIND_LABEL[n.kind].toLowerCase()} cannot go under a ${KIND_LABEL[parent.kind].toLowerCase()} (it takes a ${KIND_LABEL[childKind(parent.kind)].toLowerCase()})`
+  for (let cur: BoardNode | undefined = parent, i = 0; cur && i < 80; cur = cur.parentId ? nodes[cur.parentId] : undefined, i++)
+    if (cur.id === n.id) return 'A work item cannot be moved into its own branch'
+  return null
+}
+
 /** One tap on a task's status pill. Blocked is set from the sheet, not the cycle. */
 export const nextStatus = (s: Status): Status => (s === 'backlog' ? 'doing' : s === 'doing' ? 'done' : 'backlog')
 

@@ -1,6 +1,6 @@
 import { addPlan, addStarterKit, TEMPLATES } from '@/lib/pmkit'
 import { diagramProblems, findLoops } from '@/lib/diagram'
-import { childKind, deriveBoard, KIND_LABEL, nextChildSpot, PRIORITIES, STATUSES } from '@/lib/board'
+import { childKind, deriveBoard, reparentProblem, KIND_LABEL, nextChildSpot, PRIORITIES, STATUSES } from '@/lib/board'
 import { display } from '@/lib/formula'
 import { linkPatch } from '@/lib/dates'
 import { copyPayload, pastePayload } from '@/lib/clipboard'
@@ -13,7 +13,9 @@ import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
 import { pageAnc, resolvePage } from '@/lib/scope'
 import { sendMention } from '@/services/inbox'
-import { BoardElement, BoardNode, DiagramEl, Priority, Status } from '@/types'
+import { BoardElement, BoardNode, DiagramEl, Priority, ShapeKind, Status } from '@/types'
+import { estimateShape, LANE_PAD, POOL_HEAD_W, POOL_TITLE_H } from '@/lib/swimlane'
+import { owningNodeId } from '@/lib/scope'
 
 // The agent seam. Everything an AI agent may read or change on the board is a tool here, in the Anthropic
 // tool-use shape (name, description, JSON-schema input). The tools call the same stores and the same derived
@@ -43,6 +45,7 @@ const needTable = (id: unknown): Extract<BoardElement, { kind: 'table' }> => {
 }
 // Not crypto.randomUUID: unavailable on plain-http LAN addresses (same reason as the stores).
 const uid = (p: string): string => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+const SHAPES: ShapeKind[] = ['rect', 'round', 'diamond', 'ellipse', 'cylinder', 'pipe', 'chevron']
 const STATUS_IDS = STATUSES.map((s) => s.id)
 const PRIORITY_IDS = PRIORITIES.map((p) => p.id)
 
@@ -424,13 +427,78 @@ const TOOLS: Tool[] = [
       if (!lanes.length) throw new Error('Give at least one lane')
       const laneOf = (name: string): number => { const i = lanes.findIndex((l) => l.toLowerCase() === String(name).toLowerCase()); if (i < 0) throw new Error(`Step lane "${name}" is not one of the lanes`); return i }
       steps.forEach((st) => laneOf(st.lane))
-      const LANE_H = 160, STEP_W = 200, { x: x0, y: y0 } = clearSpot(n)
-      const w = Math.max(760, 140 + steps.length * STEP_W), h = lanes.length * LANE_H
+      // Each lane is as tall as its tallest step (sized from the text, the way the app will draw it) plus padding;
+      // the board is as wide as the steps. The app keeps it that way as text changes (lib/swimlane.ts, both sides).
+      const shapeOf = (st: { shape?: string }): ShapeKind => (SHAPES.includes(String(st.shape) as ShapeKind) ? st.shape : 'rect') as ShapeKind
+      const sizes = steps.map((st) => estimateShape(shapeOf(st), String(st.text)))
+      const laneH = lanes.map((_, li) => Math.max(160, ...steps.map((st, i) => (laneOf(st.lane) === li ? sizes[i].h + 2 * LANE_PAD : 0))))
+      const laneTop = laneH.map((_, i) => POOL_TITLE_H + laneH.slice(0, i).reduce((a, b) => a + b, 0))
+      const STEP_W = Math.max(200, ...sizes.map((z) => z.w + 50)), { x: x0, y: y0 } = clearSpot(n)
+      const left = POOL_HEAD_W + LANE_PAD + 10
+      const w = Math.max(760, left + (steps.length ? (steps.length - 1) * STEP_W + Math.max(...sizes.map((z) => z.w)) : 0) + LANE_PAD + 20)
+      const h = POOL_TITLE_H + laneH.reduce((a, b) => a + b, 0)
       const store = useElementStore.getState()
-      const pool = store.add({ kind: 'pool', scopeId: n.id, z: 0, x: x0, y: y0, dir: 'rows', w, h, title: optStr(a.title) ?? '', lanes: lanes.map((t) => ({ id: uid('l'), title: t })) })
-      const ids = steps.map((st, i) => store.add({ kind: 'shape', scopeId: n.id, z: topZ(), shape: (['rect', 'round', 'diamond', 'ellipse', 'cylinder', 'pipe', 'chevron'].includes(String(st.shape)) ? st.shape : 'rect') as 'rect', text: String(st.text), x: x0 + 110 + i * STEP_W, y: y0 + laneOf(st.lane) * LANE_H + LANE_H / 2 - 32 }))
-      const arrows = a.connect === false ? [] : ids.slice(1).map((to, i) => store.add({ kind: 'connector', scopeId: n.id, x: 0, y: 0, fromId: ids[i], toId: to }))
+      const pool = store.add({ kind: 'pool', scopeId: n.id, z: 0, x: x0, y: y0, dir: 'rows', w, h, title: optStr(a.title) ?? '', lanes: lanes.map((t, i) => ({ id: uid('l'), title: t, size: laneH[i] })) })
+      const ids = steps.map((st, i) => { const li = laneOf(st.lane); return store.add({ kind: 'shape', scopeId: n.id, z: topZ(), shape: shapeOf(st), text: String(st.text),
+        x: x0 + left + i * STEP_W + Math.round((Math.max(...sizes.map((z) => z.w)) - sizes[i].w) / 2), y: y0 + laneTop[li] + Math.round((laneH[li] - sizes[i].h) / 2) }) })
+      // process-flow arrows are 90° elbows (draw.io's default), between the facing side midpoints
+      const arrows = a.connect === false ? [] : ids.slice(1).map((to, i) => store.add({ kind: 'connector', scopeId: n.id, x: 0, y: 0, fromId: ids[i], toId: to, route: 'orthogonal' }))
       return { pool_id: pool, step_ids: ids, arrow_ids: arrows }
+    },
+  },
+  {
+    name: 'move_work_item',
+    description: 'Move a work item (with everything under it) to another parent: a task to another milestone, or under another task as a sub-task; a milestone to another project; a project stays under the portfolio. Its kind must suit the new parent (project > milestone > task > sub-task). It keeps its id, status, dates, priority, assignee, dependencies and its board. `index` (0-based) puts it at that place among the new siblings, left to right; default last. Cannot be undone.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' }, new_parent_id: { type: 'string' }, index: { type: 'number', description: '0-based place among the new siblings, left to right (default: last)' } }, required: ['id', 'new_parent_id'] },
+    run: (a) => {
+      const n = needNode(a.id), p = needNode(a.new_parent_id)
+      if (n.id === ROOT_ID) throw new Error('The portfolio cannot be moved')
+      const why = reparentProblem(n, p, nodes())
+      if (why) throw new Error(why)
+      if (n.parentId === p.id && typeof a.index !== 'number') return describeNode(n)
+      const kids = deriveBoard(nodes()).kids
+      const sibs = (kids.get(p.id) ?? []).filter((k) => k.id !== n.id).sort((x, y) => x.x - y.x || x.y - y.y)
+      const idx = typeof a.index === 'number' && Number.isFinite(a.index) ? Math.max(0, Math.min(Math.floor(a.index), sibs.length)) : sibs.length
+      // a spot between the neighbours it goes between (cards the person placed are never pushed aside)
+      const spot = idx >= sibs.length || !sibs.length
+        ? nextChildSpot(p, new Map([...kids].map(([k, v]) => [k, v.filter((c) => c.id !== n.id)])))
+        : idx === 0 ? { x: sibs[0].x - 250, y: sibs[0].y } : { x: Math.round((sibs[idx - 1].x + sibs[idx].x) / 2), y: sibs[idx].y + 40 }
+      useBoardStore.getState().reparentNode(n.id, p.id, spot.x, spot.y)
+      return describeNode(nodes()[n.id])
+    },
+  },
+  {
+    name: 'delete_element',
+    description: 'Delete a board element: page, note, sticky, shape, table, checklist, kanban, diagram, image, arrow (connector) or swimlane board. Deleting a swimlane board deletes the steps on it and the arrows between them; deleting anything removes arrows to it, and things placed on a deleted page\'s board. Cannot be undone.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    run: (a) => {
+      const id = str(a.id, 'id'), e = elements().find((x) => x.id === id)
+      if (!e) throw new Error(`No element with id ${id}${nodes()[id] ? ' (that is a work item: use delete_work_item)' : ''}`)
+      useElementStore.getState().remove(id)
+      // what hung off it goes too: arrows left without an end, and boards opened inside it (same clean-up as the app)
+      useElementStore.getState().prune(new Set(Object.keys(nodes())))
+      return { deleted: id, kind: e.kind }
+    },
+  },
+  {
+    name: 'move_element',
+    description: 'Move a board element to another board: a work item\'s (its id) or a page\'s / plan\'s / table row\'s (its page key). A swimlane board takes its steps and the arrows between them along. Optional x, y = where its top-left lands (default: a clear spot). Arrows themselves move with their ends. Cannot be undone.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' }, to_board_of: { type: 'string', description: 'Work item id, or a page key: a page or plan element id, or tableId:rowId.' }, x: { type: 'number' }, y: { type: 'number' } }, required: ['id', 'to_board_of'] },
+    run: (a) => {
+      const id = str(a.id, 'id'), e = elements().find((x) => x.id === id)
+      if (!e) throw new Error(`No element with id ${id}`)
+      if (e.kind === 'connector') throw new Error('An arrow goes where its ends are; move one of them instead')
+      const b = needBoard(a.to_board_of)
+      // never onto a board that is inside the element itself (a page onto a page on its own board): it would hang from nothing
+      const els = elements()
+      for (let cur: string | undefined = b.id, i = 0; cur && !nodes()[cur] && i < 60; i++) {
+        if (cur.split(':')[0] === id) throw new Error('That board is inside the element being moved')
+        cur = els.find((x) => x.id === cur!.split(':')[0])?.scopeId
+      }
+      const at = typeof a.x === 'number' && typeof a.y === 'number' ? { x: Math.round(a.x), y: Math.round(a.y) } : clearSpot(b)
+      if (!owningNodeId(b.id, nodes(), els)) throw new Error('That board does not belong to any work item')
+      useElementStore.getState().moveToBoard(id, b.id, at.x, at.y)
+      return describeElement(elements().find((x) => x.id === id)!)
     },
   },
   {

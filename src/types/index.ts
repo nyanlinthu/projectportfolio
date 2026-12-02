@@ -87,7 +87,12 @@ export interface KanbanEl extends ElementBase { kind: 'kanban'; title?: string; 
 export type ShapeKind = 'rect' | 'round' | 'diamond' | 'ellipse' | 'cylinder' | 'pipe' | 'chevron'
 export interface ShapeEl extends ElementBase { kind: 'shape'; shape: ShapeKind; text: string; /** 'none' = transparent; unset = the default navy */ fill?: string; /** outline colour; 'none' hides it */ line?: string; links?: PageLink[] }
 /** An arrow from one thing on the board to another: cards and elements alike. x/y are unused. */
-export interface ConnectorEl extends ElementBase { kind: 'connector'; fromId: string; toId: string; label?: string }
+export interface ConnectorEl extends ElementBase { kind: 'connector'; fromId: string; toId: string; label?: string
+  /** 'orthogonal' = draw.io-style elbow (horizontal/vertical segments, side midpoints); 'straight' = one line.
+   *  Unset: orthogonal when both ends sit on the same swimlane board, straight otherwise (see lib/route.ts). */
+  route?: 'orthogonal' | 'straight'
+  /** board-coordinate bend points the person dragged (an elbow uses the first: where its middle segment runs) */
+  waypoints?: { x: number; y: number }[] }
 /** One or more tick lists. Same shape as lifeos and canvas-kit's task sheet, edited with canvas-kit's ChecklistEditor. */
 export interface ChecklistEl extends ElementBase { kind: 'checklist'; groups: ChecklistGroup[]; kit?: string }
 /**

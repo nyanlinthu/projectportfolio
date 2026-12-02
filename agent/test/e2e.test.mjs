@@ -96,6 +96,55 @@ test('delete takes its board with it, and revert brings both back', async () => 
   await c.close()
 })
 
+test('move_work_item, delete_element, move_element: rules, anc, revert', async () => {
+  const { call } = await connect(mint('man@example.com'))
+  const anc = async (col, id) => (await db.doc(`workspaces/w-test/${col}/${id}`).get()).data()?.anc
+  const m2 = (await call('add_work_item', { parent_id: 'p1', title: 'Build' })).json.result.id
+  const note = (await call('add_note', { on_board_of: 't3', text: 'on t3 board' })).json.result.id
+  // kind rules and own-subtree refusal
+  assert.ok((await call('move_work_item', { id: 't3', new_parent_id: 'p1' })).isError, 'a task cannot hang under a project')
+  assert.ok((await call('move_work_item', { id: 'm1', new_parent_id: 't1' })).isError)
+  const sub = (await call('add_work_item', { parent_id: 't3', title: 'Sub' })).json.result.id
+  const own = await call('move_work_item', { id: 't3', new_parent_id: sub })
+  assert.ok(own.isError && /own branch/.test(own.content[0].text), own.content[0].text)
+  // task -> other milestone keeps its fields; its sub-task and the note on its board get the new anc
+  const mv = (await call('move_work_item', { id: 't3', new_parent_id: m2, index: 0 })).json
+  assert.ok(mv.change_id, JSON.stringify(mv))
+  const t3 = (await db.doc('workspaces/w-test/nodes/t3').get()).data()
+  assert.equal(t3.parentId, m2); assert.deepEqual(t3.after, ['t2']); assert.equal(t3.end, '2026-01-01')
+  assert.deepEqual(t3.anc, ['portfolio', 'p1', m2, 't3'])
+  assert.deepEqual(await anc('nodes', sub), ['portfolio', 'p1', m2, 't3', sub])
+  assert.deepEqual(await anc('elements', note), ['portfolio', 'p1', m2, 't3'])
+  // task under another task = sub-task
+  const st = (await call('move_work_item', { id: 't4', new_parent_id: 't1' })).json
+  assert.equal(st.result.parent_id, 't1')
+  assert.ok((await call('revert_change', { change_id: st.change_id })).json.reverted)
+  // revert puts the tree and the anc back
+  assert.ok((await call('revert_change', { change_id: mv.change_id })).json.reverted)
+  assert.equal((await db.doc('workspaces/w-test/nodes/t3').get()).data().parentId, 'm1')
+  assert.deepEqual(await anc('elements', note), ['portfolio', 'p1', 'm1', 't3'])
+
+  // a swimlane board moves with its steps and arrows, then is deleted with them
+  const wf = (await call('add_workflow', { on_board_of: 'm1', title: 'Flow', lanes: ['A', 'B'], steps: [{ lane: 'A', text: 'One' }, { lane: 'B', text: 'Two' }] })).json.result
+  const me = (await call('move_element', { id: wf.pool_id, to_board_of: m2, x: 1000, y: 500 })).json
+  assert.ok(me.change_id, JSON.stringify(me))
+  for (const id of [wf.pool_id, ...wf.step_ids, ...wf.arrow_ids]) {
+    const d = (await db.doc(`workspaces/w-test/elements/${id}`).get()).data()
+    assert.equal(d.scopeId, m2, id); assert.deepEqual(d.anc, ['portfolio', 'p1', m2])
+  }
+  assert.equal((await db.doc(`workspaces/w-test/elements/${wf.pool_id}`).get()).data().x, 1000)
+  assert.ok((await call('move_element', { id: wf.arrow_ids[0], to_board_of: 'm1' })).isError, 'arrows go with their ends')
+  const de = (await call('delete_element', { id: wf.pool_id })).json
+  assert.ok(de.change_id && de.changed_items === 4, JSON.stringify(de))
+  for (const id of [wf.pool_id, ...wf.step_ids, ...wf.arrow_ids]) assert.ok(!(await db.doc(`workspaces/w-test/elements/${id}`).get()).exists)
+  assert.ok((await call('revert_change', { change_id: de.change_id })).json.reverted)
+  assert.ok((await db.doc(`workspaces/w-test/elements/${wf.arrow_ids[0]}`).get()).exists)
+  assert.ok((await call('delete_element', { id: 'nope' })).isError)
+  // the workflow's arrows are elbows, and its lanes are sized to the steps
+  assert.equal((await db.doc(`workspaces/w-test/elements/${wf.arrow_ids[0]}`).get()).data().route, 'orthogonal')
+  await call('delete_work_item', { id: m2 }); await call('delete_work_item', { id: sub })
+})
+
 test('render_view returns a PNG of the real board', { skip: !process.env.PP_TEST_RENDER }, async () => {
   const { c } = await connect(mint('man@example.com'))
   for (const view of ['tree', 'timeline']) {

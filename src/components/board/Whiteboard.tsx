@@ -38,6 +38,8 @@ import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/stor
 import { PeerCursors, PeerMark, PresenceBar } from './Presence'
 import { NodeBoard, NodeTimeline } from './NodeViews'
 import RelationLines from './RelationLines'
+import { routeOf } from '@/lib/route'
+import { fitPoolsOnScreen } from './poolFit'
 import { CardPage, RowPage, StandalonePage } from './PagePeek'
 import { justPlaced } from './Diagram'
 import { starterDiagram } from '@/lib/diagram'
@@ -292,6 +294,8 @@ export default function Whiteboard(): JSX.Element {
   const toolRef = useRef(tool)
   toolRef.current = tool
   const selectedElement = selectedEl ? shownElements.find((e) => e.id === selectedEl) : undefined
+  // swimlane boards grow to hold their steps: lanes to the tallest step in them, the board past the farthest one
+  useLayoutEffect(() => { if (editable) fitPoolsOnScreen(shownElements) }, [shownElements, editable])
   // deleting a card, a page or a row takes what was on its board with it
   useEffect(() => { useElementStore.getState().prune(new Set(Object.keys(nodes))) }, [nodes, elements])
   const editorParent = editor && visible.has(editor.parentId) ? editor.parentId : null
@@ -633,7 +637,11 @@ export default function Whiteboard(): JSX.Element {
     if (!from) { setConnectFrom(id); return }
     const els = useElementStore.getState()
     const dup = els.elements.some((e) => e.kind === 'connector' && e.fromId === from && e.toId === id)
-    if (from !== id && !dup) els.add({ kind: 'connector', scopeId: scopeRef.current, x: 0, y: 0, fromId: from, toId: id })
+    if (from !== id && !dup) {
+      // an arrow drawn between two steps of a process flow (both on one swimlane board) is an elbow, like draw.io
+      const c = { kind: 'connector' as const, scopeId: scopeRef.current, x: 0, y: 0, fromId: from, toId: id }
+      els.add({ ...c, ...(routeOf({ ...c, id: '' }, els.elements) === 'orthogonal' ? { route: 'orthogonal' as const } : {}) })
+    }
     setConnectFrom(null)
   }, [])
   /** Pressing a card brings it to the front, so nothing dropped on it keeps it buried. */
@@ -1058,9 +1066,15 @@ export default function Whiteboard(): JSX.Element {
       context.push(swatchRow(SHAPE_FILLS, sh.fill ?? '#1B3159', (c) => up(sh.id, { fill: c }), 'Fill'))
       context.push(swatchRow(SHAPE_LINES, sh.line ?? '#F5EFE2', (c) => up(sh.id, { line: c }), 'Line'))
     }
-    if (selectedElement?.kind === 'connector') context.push(
-      <input key="label" className="wb-context-input" value={selectedElement.label ?? ''} placeholder="Label this arrow (e.g. Yes)" maxLength={40}
-        onChange={(e) => useElementStore.getState().update(selectedElement.id, { label: e.target.value })} />)
+    if (selectedElement?.kind === 'connector') {
+      const c = selectedElement, elbowed = routeOf(c, elements) === 'orthogonal'
+      context.push(
+        <input key="label" className="wb-context-input" value={c.label ?? ''} placeholder="Label this arrow (e.g. Yes)" maxLength={40}
+          onChange={(e) => useElementStore.getState().update(c.id, { label: e.target.value })} />)
+      if (editable) context.push(
+        <button key="route" className="wb-ctx-btn wb-route-btn" aria-pressed={elbowed} title={elbowed ? 'Elbow arrow (90°): tap for a straight line' : 'Straight arrow: tap for a 90° elbow'}
+          onClick={() => useElementStore.getState().update(c.id, { route: elbowed ? 'straight' : 'orthogonal', waypoints: [] })}>{elbowed ? '┐ Elbow' : '╲ Straight'}</button>)
+    }
   }
 
   const selected = selectedId ? nodes[selectedId] : undefined
@@ -1152,7 +1166,7 @@ export default function Whiteboard(): JSX.Element {
               </div>
             ))}
             {treeView && <ConnectionLines connections={connections} positions={positions} />}
-            <RelationLines relations={relations} tick={shownElements} selectedId={selectedEl} onSelect={onSelectRelation} />
+            <RelationLines relations={relations} elements={shownElements} tick={shownElements} selectedId={selectedEl} onSelect={onSelectRelation} editable={editable} />
             {page?.kind === 'plan' && (
               <section className="wb-plandoc freeform-el" aria-label={pageTitle(page)}>
                 <div className="wb-kicker"><span>Plan · {templateOf(page.plan.kit)?.area ?? ''}</span></div>

@@ -171,6 +171,11 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-strokes, .wb-relations { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .wb-strokes { z-index: 150000; }
 .wb-relation-hit { pointer-events: stroke; cursor: pointer; }
+.wb-relations path { stroke-linejoin: round; }
+.wb-relation-handle { pointer-events: auto; touch-action: none; fill: #C9A64B; stroke: #16294E; stroke-width: 2; cursor: move; }
+.wb-relation-handle[data-axis="y"] { cursor: ns-resize; }
+.wb-relation-handle[data-axis="x"] { cursor: ew-resize; }
+@media (pointer: coarse) { .wb-relation-handle { r: 11px; } }
 .wb-relation-label { font: 600 12px var(--sans); fill: var(--cream); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 .wb-shape { width: 160px; min-height: 66px; display: grid; place-items: center; }
 .wb-shape-diamond { width: 170px; min-height: 110px; }
@@ -875,7 +880,8 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-pool-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-color: var(--rule); background: color-mix(in srgb, var(--lane) 14%, transparent); }
 .wb-pool-box.is-rows .wb-pool-head { width: 150px; border-right: 1.5px solid var(--rule); }
 .wb-pool-box.is-cols .wb-pool-head { height: 40px; border-bottom: 1.5px solid var(--rule); }
-.wb-pool-head input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--lane); font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: text; }
+.wb-pool-head textarea { flex: 1; resize: none; overflow: hidden; padding: 6px 0; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; field-sizing: content; }
+.wb-pool-head input, .wb-pool-head textarea { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--lane); font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: text; }
 .wb-pool-x { flex: none; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--gray); font-size: 16px; line-height: 1; cursor: pointer; }
 .wb-pool-x:hover { background: rgba(229,115,107,.2); color: #E5736B; }
 .wb-pool-tools { display: flex; gap: 2px; align-items: center; }

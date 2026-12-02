@@ -1,6 +1,6 @@
 import { useCanvasDrag } from 'canvas-kit'
 import { topZ } from '@/lib/stack'
-import { isOnPool, useElementStore } from '@/store/useElementStore'
+import { poolFollowers, useElementStore } from '@/store/useElementStore'
 import { BoardElement } from '@/types'
 import { PeerMark } from './Presence'
 import { takeChipTap } from './Mention'
@@ -28,8 +28,9 @@ export default function Shell({ el, selected, onTap, className, children, resize
       // a swimlane board stays behind what is on it, and carries what sits on it
       update(el.id, { x, y, z: el.kind === 'pool' ? el.z : topZ() })
       if (el.kind === 'pool') {
-        for (const e of useElementStore.getState().elements)
-          if (isOnPool(el, e)) update(e.id, { x: e.x + dx, y: e.y + dy })
+        const followers = poolFollowers(el, useElementStore.getState().elements)
+        for (const e of followers) update(e.id, { x: e.x + dx, y: e.y + dy })
+        useElementStore.getState().shiftArrows(new Set([el.id, ...followers.map((e) => e.id)]), dx, dy)
         endPoolDrag()
       }
       groupMoved(el.id, dx, dy)

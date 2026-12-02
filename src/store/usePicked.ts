@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { CANVAS_DRAG_EVENT } from 'canvas-kit'
 import { useBoardStore } from './useBoardStore'
-import { isOnPool, useElementStore } from './useElementStore'
+import { poolFollowers as onPool, useElementStore } from './useElementStore'
 
 /**
  * Cmd/Ctrl-click multi-selection: cards and board elements picked together, so they move (and elements delete)
@@ -67,6 +67,7 @@ export function groupMoved(leadId: string, dx: number, dy: number): void {
     const el = es.elements.find((e) => e.id === id)
     if (el && el.kind !== 'connector' && el.kind !== 'stroke') es.update(id, { x: el.x + dx, y: el.y + dy })
   }
+  useElementStore.getState().shiftArrows(new Set(ids), dx, dy)
   endGroupDrag()
 }
 
@@ -126,7 +127,7 @@ if (typeof window !== 'undefined') {
     if (poolLead !== id) {
       poolLead = id
       const st = useElementStore.getState(), pool = st.elements.find((e) => e.id === id)
-      poolFollowers = pool?.kind === 'pool' ? st.elements.filter((e) => isOnPool(pool, e)).map((e) => e.id) : []
+      poolFollowers = pool ? onPool(pool, st.elements).map((e) => e.id) : []
     }
     for (const fid of poolFollowers) { const el = relEl(fid); if (el) el.style.translate = `${tx}px ${ty}px` }
   })

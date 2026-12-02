@@ -252,6 +252,9 @@ export const POOL_STEP = { w: 120, h: 80, min: { w: 360, h: 220 } }
 
 const LANE_MIN_SHARE = 0.12 // no lane can be dragged thinner than this share of the board
 
+/** A lane name wraps onto as many lines as it needs (an input cannot wrap: "OPS & COMPLIAN…"). */
+const fitText = (t: HTMLTextAreaElement | null): void => { if (t) { t.style.height = '0px'; t.style.height = `${t.scrollHeight}px` } }
+
 function Pool({ el, selected, onSelect }: { el: PoolEl; selected: boolean; onSelect: (id: string | null) => void }): JSX.Element {
   const update = useElementStore((s) => s.update)
   const setLane = (id: string, title: string): void => update(el.id, { lanes: el.lanes.map((l) => (l.id === id ? { ...l, title } : l)) })
@@ -292,7 +295,8 @@ function Pool({ el, selected, onSelect }: { el: PoolEl; selected: boolean; onSel
             <div key={l.id} className="wb-pool-lane" style={{ '--lane': `var(--lane-${i % 6})`, flex: `${l.size ?? 1} 1 0` } as React.CSSProperties}>
               <div className="wb-pool-head" title="Drag here to move the board">
                 <span className="wb-pool-grip" aria-hidden>⠿</span>
-                <input value={l.title} maxLength={24} aria-label={`Lane ${i + 1} name`} onPointerDown={stop} onChange={(e) => setLane(l.id, e.target.value)} />
+                <textarea value={l.title} maxLength={40} rows={1} aria-label={`Lane ${i + 1} name`} onPointerDown={stop} ref={fitText}
+                  onChange={(e) => setLane(l.id, e.target.value.replace(/\n/g, ' '))} />
                 {selected && el.lanes.length > 1 && <button className="wb-pool-x" title="Remove this lane" aria-label="Remove lane" onPointerDown={stop} onClick={() => drop(l.id)}>×</button>}
               </div>
               {i < el.lanes.length - 1 && (

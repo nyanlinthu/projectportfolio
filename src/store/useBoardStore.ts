@@ -37,6 +37,10 @@ interface BoardStore {
   setZ: (z: Record<string, number>) => void
   /** Change many cards in one go (saving a baseline). No status stamping: use updateNode for status. */
   patchMany: (patches: Record<string, Partial<BoardNode>>) => void
+  /** Hang a card (and everything under it) from another parent, dropped at x, y. Its id, status, dates, priority,
+   *  assignee, dependencies and board elements stay; a swimlane name the new parent does not have is cleared.
+   *  The caller checks the kind rules (lib/board.ts `canReparent`). */
+  reparentNode: (id: string, parentId: string, x: number, y: number) => void
   /** Removes the node and everything under it. */
   deleteNode: (id: string) => void
   select: (id: string | null) => void
@@ -75,6 +79,17 @@ export const useBoardStore = create<BoardStore>()(
         if (!n) return s
         const dx = x - n.x, dy = y - n.y
         const next = { ...s.nodes, [id]: { ...n, x, y, updatedAt: Date.now() } }
+        for (const d of descendants(s.nodes, id)) next[d] = { ...next[d], x: next[d].x + dx, y: next[d].y + dy }
+        return { nodes: next }
+      }),
+
+      reparentNode: (id, parentId, x, y) => set((s) => {
+        const n = s.nodes[id], p = s.nodes[parentId]
+        if (!n || !p || id === ROOT_ID) return s
+        const dx = x - n.x, dy = y - n.y
+        const lane = n.lane && (p.lanes ?? []).includes(n.lane) ? n.lane : undefined
+        const next = { ...s.nodes, [id]: { ...n, parentId, x, y, lane, updatedAt: Date.now() } }
+        if (!lane) delete next[id].lane
         for (const d of descendants(s.nodes, id)) next[d] = { ...next[d], x: next[d].x + dx, y: next[d].y + dy }
         return { nodes: next }
       }),
