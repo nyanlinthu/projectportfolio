@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
-import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
+import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, todayYmd, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
 import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, Fish, Network, RectangleHorizontal, RefreshCw, Square, Waypoints } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
@@ -38,6 +38,8 @@ import { groupMoved, pick, pickModifier, setCurrentSel, usePicked } from '@/stor
 import { PeerCursors, PeerMark, PresenceBar } from './Presence'
 import { NodeBoard, NodeTimeline } from './NodeViews'
 import RelationLines from './RelationLines'
+import RiskSheet from './RiskSheet'
+import { riskSignals } from '@/lib/risks'
 import { routeOf } from '@/lib/route'
 import { fitPoolsOnScreen } from './poolFit'
 import { CardPage, RowPage, StandalonePage } from './PagePeek'
@@ -209,6 +211,11 @@ export default function Whiteboard(): JSX.Element {
   // bright; the rest of the tree fades back (still tappable: a tap on a faded card moves the focus there).
   const [branch, setBranch] = useState<string | null>(null)
   const fadedRef = useRef<Set<string>>(new Set())
+  // project health: High-impact risks whose mitigation work is overdue or due to start and not started (lib/risks.ts)
+  const riskAlerts = useMemo(() => {
+    const under = (id: string): boolean => { for (let n: BoardNode | undefined = nodes[id]; n; n = n.parentId ? nodes[n.parentId] : undefined) if (n.id === focus.id) return true; return false }
+    return riskSignals(elements, nodes, todayYmd(), under).length
+  }, [elements, nodes, focus.id])
   const branchSet = useMemo(() => {
     if (!branch || !nodes[branch] || !visible.has(branch)) return null
     // every branch that is open stays bright (each unfolded card, its path up to the open card, what it shows);
@@ -1174,6 +1181,7 @@ export default function Whiteboard(): JSX.Element {
   return (
     <LinkProvider nodes={nodes} elements={elements} goTo={stableGoTo}>
     <div className="wb">
+      <RiskSheet />
       {cascade && (
         <div className="wb-toast" role="status">
           <span>Moved {cascade.ids.length} task{cascade.ids.length === 1 ? '' : 's'} after “{cascade.by}”</span>
@@ -1203,6 +1211,7 @@ export default function Whiteboard(): JSX.Element {
           <button className="wb-tidy" onClick={() => onFoldLevel('milestone')} title="Fold away the milestones (in the project you last touched)">− Milestones</button>
           {foldables.length > 0 && <button className="wb-tidy wb-expandall" onClick={onExpandAll} title={allOpen ? 'Fold every level back' : 'Unfold every level: milestones, sub-milestones, tasks, sub-tasks'}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
         </div>}
+        {!page && riskAlerts > 0 && <span className="wb-top-risk" title="High-impact risks whose mitigation task is overdue, or not started within 7 days of its start">⚠ {riskAlerts}</span>}
         {!page && <span className="wb-top-stat" style={{ color: focusView.color }}>
           <i style={{ background: focusView.color }} />
           {focus.kind === 'task' ? (focusView.leaf ? focusView.label : `${focusView.pct}%`)

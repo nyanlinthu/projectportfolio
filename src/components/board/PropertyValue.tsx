@@ -6,6 +6,8 @@ import { autoValue, hasOptions, isAuto, joinLinks, joinMulti, safeHref, splitLin
 import { notify, useSession } from '@/store/useSession'
 import { ColumnOption, TableColumn, TableEl, TableRow } from '@/types'
 import { useLinks } from './LinkContext'
+import { STATUSES, todayYmd } from '@/lib/board'
+import { useBoardStore } from '@/store/useBoardStore'
 
 interface PropertyValueProps { table: TableEl; row: TableRow; col: TableColumn }
 
@@ -131,6 +133,15 @@ export default function PropertyValue({ table, row, col }: PropertyValueProps): 
  * A link cell: chips for what it points at (each opens it), and a search box to add more. Anything in the
  * workspace search can be linked: a task, a milestone, a row of another table, a page, a note.
  */
+/** In a risk register's "Mitigation task" cell: the linked task's status dot and due date, red when overdue. */
+function TaskDue({ id }: { id: string }): JSX.Element | null {
+  const t = useBoardStore((s) => s.nodes[id])
+  if (!t || t.kind !== 'task') return null
+  const color = STATUSES.find((x) => x.id === (t.status ?? 'backlog'))?.color
+  const late = !!t.end && t.status !== 'done' && t.end < todayYmd()
+  return <span className={`wb-linkdue ${late ? 'is-late' : ''}`} title={`${t.status ?? 'backlog'}${t.end ? ` · due ${t.end}` : ''}`}><i style={{ background: color }} />{t.end ? t.end.slice(5).replace('-', '/') : '—'}</span>
+}
+
 function LinkValue({ raw, set, selfKey, label }: { raw: string; set: (v: string) => void; selfKey: string; label: string }): JSX.Element {
   const { byKey, index, goTo } = useLinks()
   const keys = splitLinks(raw)
@@ -147,6 +158,7 @@ function LinkValue({ raw, set, selfKey, label }: { raw: string; set: (v: string)
             <button className="wb-linkchip-go" disabled={!h} onClick={() => h && goTo(h)} title={h ? `${h.kind}: ${h.title}` : 'Deleted'}>
               {h && <i>{h.kind}</i>}{h?.title ?? 'Deleted'}
             </button>
+            {/mitigation task/i.test(label) && <TaskDue id={k} />}
             <button aria-label={`Unlink ${h?.title ?? k}`} onClick={() => set(joinLinks(keys.filter((x) => x !== k)))}>✕</button>
           </span>
         )

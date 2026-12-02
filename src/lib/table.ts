@@ -107,6 +107,13 @@ export const tableOps = {
   addRow: (tableId: string): string => { const t = tableOf(tableId), r = newRow(); if (t) save(tableId, { rows: [...t.rows, r] }); return r.id },
   removeRow: (tableId: string, rowId: string): void => { const t = tableOf(tableId); if (t) save(tableId, { rows: t.rows.filter((r) => r.id !== rowId) }) },
   addColumn: (tableId: string, type: ColumnType = 'text'): void => { const t = tableOf(tableId); if (t) save(tableId, { columns: [...t.columns, newColumn('', type)] }) },
+  /** A named property of a type, placed after column index `after` (default: last). Returns its id. */
+  insertColumn: (tableId: string, name: string, type: ColumnType, options?: string[], after?: number): string => {
+    const t = tableOf(tableId), c = newColumn(name, type)
+    if (options?.length) c.options = options.map((o, i) => newOption(o, i))
+    if (t) { const cols = [...t.columns]; cols.splice(after === undefined ? cols.length : Math.max(0, Math.min(after + 1, cols.length)), 0, c); save(tableId, { columns: cols }) }
+    return c.id
+  },
   removeColumn: (tableId: string, colId: string): void => { const t = tableOf(tableId); if (t && t.columns.length > 1) save(tableId, { columns: t.columns.filter((c) => c.id !== colId) }) },
   patchColumn: (tableId: string, colId: string, patch: Partial<TableColumn>): void => { const t = tableOf(tableId); if (t) save(tableId, { columns: t.columns.map((c) => (c.id === colId ? { ...c, ...patch } : c)) }) },
   /** Changing a property's type keeps what was typed; choice types get their starting options. */

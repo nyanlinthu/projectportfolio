@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useCanvasDrag } from 'canvas-kit'
 import { BoardView, ChildMap, KIND_LABEL, nextChildSpot, todayYmd } from '@/lib/board'
 import { topZ } from '@/lib/stack'
+import { RiskChip, riskNote, useRiskMap } from './RiskSheet'
 import { BoardAxis, BoardColumnDef, BoardLane, boardLanes, subMilestones, dayOf, taskContext, timelineRows, TimelineRow, ymdOf } from '@/lib/views'
 import { useBoardStore } from '@/store/useBoardStore'
 import { actualSpan, linkPatch, plannedSpan } from '@/lib/dates'
@@ -119,6 +120,7 @@ function TaskChip({ task, col, columns, axis, context, selected, movable, onSele
   return (
     <div ref={drag.ref} className={`wb-vchip ${selected ? 'is-selected' : ''}`} style={{ ...drag.style, borderLeftColor: columns[col].color }} {...drag.handlers}>
       <b>{task.title}</b>
+      <RiskChip taskId={task.id} />
       {(context || task.assignee) && <span>{context}{context && task.assignee ? ' · ' : ''}{task.assignee && <em>{task.assignee}</em>}</span>}
     </div>
   )
@@ -371,6 +373,7 @@ const fmtDur = (days: number): string => (days >= 60 ? `${(days / 30.4).toFixed(
 function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row: TimelineRow & { own?: boolean }; left: number; width: number; dayW: number; selected: boolean; movable: boolean; onSelect: (id: string) => void }): JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode)
   const n = row.node
+  const riskMap = useRiskMap()
   const drag = useCanvasDrag({
     x: 0, y: 0, spring: false, liftScale: 1, dragZ: 100000,
     onMove: (dx) => {
@@ -429,7 +432,7 @@ function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row:
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
   }
   return (
-    <div ref={drag.ref} data-bar={n.id} className={`wb-vbar ${selected ? 'is-selected' : ''} ${movable ? 'is-movable' : ''} ${row.own ? '' : 'is-derived'}`} style={{ ...drag.style, left, minWidth: width }} title={`Planned ${row.start} → ${row.end}`} {...drag.handlers}>
+    <div ref={drag.ref} data-bar={n.id} className={`wb-vbar ${selected ? 'is-selected' : ''} ${movable ? 'is-movable' : ''} ${row.own ? '' : 'is-derived'}`} style={{ ...drag.style, left, minWidth: width }} title={`Planned ${row.start} → ${row.end}${riskNote(riskMap.get(n.id))}`} {...drag.handlers}>
       {/* the label slides along its bar so a long bar that starts off-screen still says what it is */}
       <div className="wb-vbar-in">
         <b>{n.title}</b>

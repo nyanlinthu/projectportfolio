@@ -3,6 +3,7 @@ import { memo } from 'react'
 import { useCanvasDrag } from 'canvas-kit'
 import { KIND_COLOR, KIND_LABEL, NodeView, priorityChip, todayYmd } from '@/lib/board'
 import { BoardNode } from '@/types'
+import { RiskChip } from './RiskSheet'
 import { useSession } from '@/store/useSession'
 
 const initials = (name: string): string => name.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
@@ -86,6 +87,7 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
           </button>
         )}
         {(!isTask || sub) && view.total > 0 && <span>{view.done}/{view.total}</span>}
+        {isTask && !sub && <RiskChip taskId={node.id} />}
         {isTask && !sub && node.end && <span className={`wb-due ${late ? 'is-late' : ''}`} title={late ? 'Past its planned finish' : 'Planned finish'}>due {shortDate(node.end)}</span>}
       </div>
       <div className="wb-title">{node.title}</div>

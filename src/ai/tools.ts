@@ -7,13 +7,13 @@ import { copyPayload, pastePayload } from '@/lib/clipboard'
 import { redo, undo } from '@/lib/history'
 import { buildIndex, searchIndex } from '@/lib/search'
 import { topZ } from '@/lib/stack'
-import { computeTable, newRow, rowBody, tableOps } from '@/lib/table'
+import { COLUMN_TYPES, computeTable, joinLinks, newRow, rowBody, splitLinks, tableOps } from '@/lib/table'
 import { ROOT_ID, asAgent, takeCascade, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
 import { pageAnc, resolvePage } from '@/lib/scope'
 import { sendMention } from '@/services/inbox'
-import { BoardElement, BoardNode, DiagramEl, Priority, ShapeKind, Status } from '@/types'
+import { BoardElement, BoardNode, ColumnType, DiagramEl, Priority, ShapeKind, Status } from '@/types'
 import { estimateShape, LANE_PAD, POOL_HEAD_W, POOL_TITLE_H } from '@/lib/swimlane'
 import { owningNodeId } from '@/lib/scope'
 
@@ -66,7 +66,7 @@ function describeElement(e: BoardElement): Record<string, unknown> {
   if (e.kind === 'table') {
     const computed = computeTable(e)
     return { ...base, title: e.title ?? '', ...(e.chart ? { chart: e.chart } : {}), columns: e.columns.map((c) => ({ name: c.name, type: c.type })),
-      rows: e.rows.map((r, ri) => ({ row: ri + 1, values: Object.fromEntries(e.columns.map((c, ci) => [c.name || `col${ci + 1}`, display(computed[ri][ci])])),
+      rows: e.rows.map((r, ri) => ({ row: ri + 1, row_id: r.id, values: Object.fromEntries(e.columns.map((c, ci) => [c.name || `col${ci + 1}`, c.type === 'link' ? linkTitles(r.cells[c.id]) : display(computed[ri][ci])])),
         formulas: Object.fromEntries(e.columns.filter((c) => (r.cells[c.id] ?? '').startsWith('=')).map((c) => [c.name, r.cells[c.id]])), page_text: rowBody(r), links: (r.links ?? []).map((l) => l.title) })) }
   }
   if (e.kind === 'pool') return { ...base, title: e.title ?? '', direction: e.dir === 'rows' ? 'horizontal lanes' : 'vertical lanes', lanes: e.lanes.map((l) => l.title), width: e.w, height: e.h }
@@ -81,6 +81,20 @@ function describeElement(e: BoardElement): Record<string, unknown> {
     return { ...base, diagram_type: e.type, title: e.title, data: { effect, bones, vars, arrows, loopNames, stages, pipes }, ...(found ? { loops_found: found } : {}) }
   }
   return { ...base, text: e.text, ...(e.kind === 'shape' ? { shape: e.shape } : {}) }
+}
+
+/** A link cell as the agent reads it: what each key points at, by title. */
+const linkTitles = (raw: string | undefined): { id: string; title: string }[] => splitLinks(raw).map((k) => {
+  const n = nodes()[k]
+  if (n) return { id: k, title: n.title }
+  const pg = resolvePage(k, elements())
+  const el = elements().find((e) => e.id === k)
+  return { id: k, title: pg ? (pg.kind === 'page' ? pg.page.title : pg.kind === 'row' ? String(pg.row.cells[pg.table.columns[0]?.id] ?? 'Row') : pg.kind === 'card' ? pg.card.text : (pg.plan.kind === 'table' ? pg.plan.title ?? 'Plan' : 'Plan')) : el && 'title' in el ? String(el.title ?? el.kind) : el && 'text' in el ? String(el.text) : 'Deleted' }
+})
+const needCol = (t: { columns: { id: string; name: string }[] }, name: unknown): { id: string; name: string } => {
+  const n = str(name, 'name').trim().toLowerCase(), c = t.columns.find((x) => x.name.trim().toLowerCase() === n)
+  if (!c) throw new Error(`No column "${String(name)}". Columns: ${t.columns.map((x) => x.name).join(', ')}`)
+  return c
 }
 
 const DIAGRAM_DATA = 'Diagram data by type. fishbone: {effect, bones:[{id,name,causes:[{id,text}]}]}. loops: {vars:[{id,name,x 0-1000,y 0-600,bad?}], arrows:[{id,from,to,sign:"+"|"-"}], loopNames:{<loop key>:name}}; loops and R/B are computed from arrows (get_item shows loops_found with keys). flow: {stages:[{id,name,sub?,tag?,x,y,z (3D; y up = progression, about -8..8),phase?,color?,note?,aspects:[{id,label,text,key? (search key of a plan/page/card)}]}], pipes:[{id,from,to,weight 0-1,phase?,color?}]}. Every list item needs a unique id.'
@@ -318,7 +332,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'table_set_cell',
-    description: 'Write one table cell. Row is 1-based; column is its name or its letter (A, B, …). A value starting with "=" is a formula. Returns the computed result.',
+    description: 'Write one table cell. Row is 1-based; column is its name or its letter (A, B, …). A value starting with "=" is a formula. A link column takes one or more work item ids / page keys, comma-separated. Returns the computed result.',
     input_schema: { type: 'object', properties: { table_id: { type: 'string' }, row: { type: 'number' }, column: { type: 'string' }, value: { type: 'string' } }, required: ['table_id', 'row', 'column', 'value'] },
     run: (a) => {
       const t = needTable(a.table_id)
@@ -327,7 +341,9 @@ const TOOLS: Tool[] = [
       const ri = Number(a.row) - 1
       if (ci < 0) throw new Error(`No column "${col}"`)
       if (!(ri >= 0 && ri < t.rows.length)) throw new Error(`Row ${String(a.row)} does not exist (table has ${t.rows.length})`)
-      const rows = t.rows.map((r, i) => (i === ri ? { ...r, cells: { ...r.cells, [t.columns[ci].id]: String(a.value ?? '') } } : r))
+      // a link cell takes one or more ids / page keys, separated by commas or spaces
+      const v = t.columns[ci].type === 'link' ? joinLinks(splitLinks(String(a.value ?? ''))) : String(a.value ?? '')
+      const rows = t.rows.map((r, i) => (i === ri ? { ...r, cells: { ...r.cells, [t.columns[ci].id]: v } } : r))
       useElementStore.getState().update(t.id, { rows })
       return { result: display(computeTable({ ...t, rows })[ri][ci]) }
     },
@@ -342,10 +358,45 @@ const TOOLS: Tool[] = [
       for (const [k, v] of Object.entries((a.values as Record<string, unknown>) ?? {})) {
         const c = t.columns.find((x) => x.name.toLowerCase() === k.toLowerCase())
         if (!c) throw new Error(`No column "${k}"`)
-        row.cells[c.id] = String(v)
+        row.cells[c.id] = c.type === 'link' ? joinLinks(splitLinks(String(v))) : String(v)
       }
       useElementStore.getState().update(t.id, { rows: [...t.rows, row] })
       return { row: t.rows.length + 1, row_id: row.id }
+    },
+  },
+  {
+    name: 'add_column',
+    description: `Add a column (property) to a table. Types: ${COLUMN_TYPES.map((c) => c.id).join(', ')}. \`options\` are the choices of a select / multiselect / status column. \`after\` = the name of the column it goes after (default: last). A risk register (title with "Risk") with a link column "Mitigation task" or "Affects" puts its open risks on the linked tasks. Cannot be undone.`,
+    input_schema: { type: 'object', properties: { table_id: { type: 'string' }, name: { type: 'string' }, type: { type: 'string', enum: COLUMN_TYPES.map((c) => c.id) }, options: { type: 'array', items: { type: 'string' } }, after: { type: 'string' } }, required: ['table_id', 'name', 'type'] },
+    run: (a) => {
+      const t = needTable(a.table_id), name = str(a.name, 'name').trim(), type = str(a.type, 'type') as ColumnType
+      if (!COLUMN_TYPES.some((c) => c.id === type)) throw new Error(`type must be one of ${COLUMN_TYPES.map((c) => c.id).join(', ')}`)
+      if (t.columns.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) throw new Error(`The table already has a column "${name}"`)
+      const after = a.after !== undefined ? t.columns.findIndex((c) => c.id === needCol(t, a.after).id) : undefined
+      const id = tableOps.insertColumn(t.id, name, type, Array.isArray(a.options) ? a.options.map(String) : undefined, after)
+      return { column_id: id, columns: needTable(t.id).columns.map((c) => c.name) }
+    },
+  },
+  {
+    name: 'rename_column',
+    description: 'Rename a table column. Its values stay. Cannot be undone.',
+    input_schema: { type: 'object', properties: { table_id: { type: 'string' }, name: { type: 'string' }, new_name: { type: 'string' } }, required: ['table_id', 'name', 'new_name'] },
+    run: (a) => {
+      const t = needTable(a.table_id), c = needCol(t, a.name), to = str(a.new_name, 'new_name').trim()
+      if (t.columns.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === to.toLowerCase())) throw new Error(`The table already has a column "${to}"`)
+      tableOps.patchColumn(t.id, c.id, { name: to })
+      return { columns: needTable(t.id).columns.map((x) => x.name) }
+    },
+  },
+  {
+    name: 'remove_column',
+    description: 'Remove a table column. The last column cannot be removed. Cannot be undone.',
+    input_schema: { type: 'object', properties: { table_id: { type: 'string' }, name: { type: 'string' } }, required: ['table_id', 'name'] },
+    run: (a) => {
+      const t = needTable(a.table_id), c = needCol(t, a.name)
+      if (t.columns.length < 2) throw new Error('A table keeps at least one column')
+      tableOps.removeColumn(t.id, c.id)
+      return { removed: c.name, columns: needTable(t.id).columns.map((x) => x.name) }
     },
   },
   {

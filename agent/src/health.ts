@@ -1,5 +1,7 @@
 import type { ToolDef } from '@/ai/tools'
-import { deriveBoard, KIND_LABEL } from '@/lib/board'
+import { deriveBoard, KIND_LABEL, todayYmd } from '@/lib/board'
+import { riskSignals } from '@/lib/risks'
+import { useElementStore } from '@/store/useElementStore'
 import { ROOT_ID, useBoardStore } from '@/store/useBoardStore'
 import type { BoardNode } from '@/types'
 
@@ -13,7 +15,7 @@ import type { BoardNode } from '@/types'
  */
 export const HEALTH_DEF: ToolDef = {
   name: 'project_health',
-  description: 'Diagnose the portfolio or one project: bottlenecks (open tasks the most other work waits on), the longest open dependency chain, blocked/late/out-of-sequence tasks, stale in-progress tasks, unassigned work, per-person load, and milestones/projects not on track. Computed from the board, not estimated. Call it before answering "where are we stuck / what needs attention".',
+  description: 'Diagnose the portfolio or one project: bottlenecks (open tasks the most other work waits on), the longest open dependency chain, blocked/late/out-of-sequence tasks, stale in-progress tasks, unassigned work, per-person load, milestones/projects not on track, and risk_signals (High-impact open risks from a risk register whose mitigation task is overdue or not started within 7 days of its start). Computed from the board, not estimated. Call it before answering "where are we stuck / what needs attention".',
   input_schema: { type: 'object', properties: {
     root_id: { type: 'string', description: 'A project or milestone id; default the whole portfolio.' },
     stale_days: { type: 'number', description: 'A "doing" task untouched this many days counts as stale. Default 7.' },
@@ -84,5 +86,8 @@ export function health(args: Record<string, unknown>): unknown {
     ready_to_start: board.r.ready.filter((id) => openIds.has(id)).slice(0, 10).map((id) => brief(nodes[id])),
     load_by_person: Object.fromEntries([...load].sort((a, b) => b[1].open - a[1].open)),
     not_on_track: containers,
+    // High-impact open risks whose mitigation task is overdue, or not started within 7 days of its planned start
+    risk_signals: riskSignals(useElementStore.getState().elements, nodes, todayYmd(), (id) => under.has(id))
+      .map((x) => ({ risk: x.risk.risk, probability: x.risk.probability, impact: x.risk.impact, mitigation_task: brief(x.task), why: x.why, trigger: x.risk.trigger })),
   }
 }

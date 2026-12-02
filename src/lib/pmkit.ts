@@ -57,7 +57,7 @@ export const TEMPLATES: Template[] = [
     columns: [{ name: 'Risk', type: 'text' }, { name: 'Probability', type: 'select', options: HML }, { name: 'Impact', type: 'select', options: HML },
       { name: 'Strategy', type: 'select', options: ['Escalate', 'Avoid', 'Mitigate', 'Transfer', 'Accept'] },
       { name: 'Owner', type: 'person' }, { name: 'Trigger to watch', type: 'text' }, { name: 'Response', type: 'text' },
-      { name: 'Status', type: 'status', options: ['Watching', 'Occurred', 'Closed'] }, { name: 'Affects', type: 'link' }] },
+      { name: 'Status', type: 'status', options: ['Watching', 'Occurred', 'Closed'] }, { name: 'Mitigation task', type: 'link' }, { name: 'Affects', type: 'link' }] },
   { id: 'changes', title: 'Change log', area: 'Integration', domain: 'Delivery', starter: true,
     hint: 'Every requested change to scope, schedule or cost, and what was decided.',
     columns: [{ name: 'Change', type: 'text' }, { name: 'Requested by', type: 'person' }, { name: 'Date', type: 'date' },
