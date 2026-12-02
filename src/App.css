@@ -1240,3 +1240,9 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-crumbs { overflow: hidden; }
 .wb-crumbs > span:last-child { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-crumbs > button { flex: 0 0 auto; }
+
+/* "Moved 4 tasks after X" with Undo, after a date change carried other tasks along */
+.wb-toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px; border-radius: 999px; background: #0f1d3a; border: 1px solid var(--rule); color: var(--cream); font: 500 13px var(--sans); box-shadow: 0 10px 30px rgba(3,7,18,.6); }
+.wb-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-toast button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--gold, #C9A64B); color: #16294E; font: 700 13px var(--sans); cursor: pointer; }

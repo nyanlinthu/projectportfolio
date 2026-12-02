@@ -146,6 +146,27 @@ test('move_work_item, delete_element, move_element: rules, anc, revert', async (
   await c.close()
 })
 
+test('moving a date moves what waits on it, as one revertable change', async () => {
+  const { c, call } = await connect(mint('man@example.com'))
+  const node = async (id) => (await db.doc(`workspaces/w-test/nodes/${id}`).get()).data()
+  // t1 -> t2 -> t3 (seeded links); t2 starts 1 day after t1 ends, t3 2 days after t2
+  await call('update_work_item', { id: 't3', start: '2026-12-13', end: '2026-12-14' })
+  await call('update_work_item', { id: 't2', start: '2026-12-06', end: '2026-12-10' })
+  await call('update_work_item', { id: 't1', start: '2026-12-01', end: '2026-12-04' })
+  const before = { t2: await node('t2'), t3: await node('t3') }
+  assert.equal(before.t3.start, '2026-12-13', 'set in order, nothing moved yet besides what was set')
+  const mv = (await call('update_work_item', { id: 't1', start: '2026-12-04', end: '2026-12-07' })).json
+  assert.ok(mv.change_id, JSON.stringify(mv))
+  assert.deepEqual(mv.result.also_moved.map((x) => x.id).sort(), ['t2', 't3'])
+  assert.equal(mv.changed_items, 3)
+  assert.deepEqual([(await node('t2')).start, (await node('t2')).end], ['2026-12-09', '2026-12-13'])
+  assert.deepEqual([(await node('t3')).start, (await node('t3')).end], ['2026-12-16', '2026-12-17'])
+  assert.ok((await call('revert_change', { change_id: mv.change_id })).json.reverted)
+  assert.equal((await node('t1')).start, '2026-12-01')
+  assert.deepEqual([(await node('t2')).start, (await node('t3')).start], ['2026-12-06', '2026-12-13'])
+  await c.close()
+})
+
 test('render_view returns a PNG of the real board', { skip: !process.env.PP_TEST_RENDER }, async () => {
   const { c } = await connect(mint('man@example.com'))
   for (const view of ['tree', 'timeline']) {

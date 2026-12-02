@@ -8,7 +8,7 @@ import { redo, undo } from '@/lib/history'
 import { buildIndex, searchIndex } from '@/lib/search'
 import { topZ } from '@/lib/stack'
 import { computeTable, newRow, rowBody, tableOps } from '@/lib/table'
-import { ROOT_ID, asAgent, useBoardStore } from '@/store/useBoardStore'
+import { ROOT_ID, asAgent, takeCascade, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { useSession } from '@/store/useSession'
 import { pageAnc, resolvePage } from '@/lib/scope'
@@ -178,7 +178,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'update_work_item',
-    description: 'Change a work item: title, and for tasks the status, priority (empty string clears it), assignee and planned dates (YYYY-MM-DD). Progress cannot be set; it follows from task status.',
+    description: 'Change a work item: title, and for tasks the status, priority (empty string clears it), assignee and planned dates (YYYY-MM-DD). Progress cannot be set; it follows from task status. Changing planned dates moves the tasks that wait on it (keeping their gap) and, for a milestone/sub-milestone, the dated tasks under it; done tasks never move. The answer lists them in also_moved.',
     input_schema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, status: { type: 'string', enum: STATUS_IDS }, priority: { type: 'string', enum: [...PRIORITY_IDS, ''] }, assignee: { type: 'string' }, start: { type: 'string', description: 'planned start YYYY-MM-DD (any kind)' }, end: { type: 'string', description: 'planned finish' }, actual_start: { type: 'string', description: 'tasks: when work really started' }, actual_end: { type: 'string', description: 'tasks: when it really finished' } }, required: ['id'] },
     run: (a) => {
       const n = needNode(a.id)
@@ -197,8 +197,11 @@ const TOOLS: Tool[] = [
       for (const k of ['assignee', 'start', 'end'] as const) if (typeof a[k] === 'string') patch[k] = (a[k] as string) || undefined
       if (typeof a.actual_start === 'string') patch.actualStart = (a.actual_start as string) || undefined
       if (typeof a.actual_end === 'string') patch.actualEnd = (a.actual_end as string) || undefined
+      takeCascade()
       useBoardStore.getState().updateNode(n.id, patch)
-      return describeNode(nodes()[n.id])
+      const moved = takeCascade()
+      // moving dates moves what waits on it / hangs under it (lib/schedule.ts); say what else moved
+      return { ...describeNode(nodes()[n.id]), ...(moved ? { also_moved: moved.ids.map((id) => ({ id, title: nodes()[id].title, start: nodes()[id].start, end: nodes()[id].end })) } : {}) }
     },
   },
   {

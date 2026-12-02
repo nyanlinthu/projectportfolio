@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware'
 import { startingBoard } from '@/data/seed'
 import { STORE_KEYS } from '@/lib/demo'
 import { stampActual } from '@/lib/dates'
+import { reschedule } from '@/lib/schedule'
 import { BoardNode, NodeKind } from '@/types'
 
 export const ROOT_ID = 'portfolio'
@@ -46,6 +47,14 @@ interface BoardStore {
   select: (id: string | null) => void
 }
 
+/** The last date change that moved other tasks along (for the "Moved 4 tasks after X" toast and the agent's answer). */
+export interface Cascade { by: string; byId: string; ids: string[]; at: number }
+let lastCascade: Cascade | null = null
+/** Hand over (and forget) the last cascade. */
+/** Look without taking (the app's toast). */
+export const peekCascade = (): Cascade | null => lastCascade
+export const takeCascade = (): Cascade | null => { const c = lastCascade; lastCascade = null; return c }
+
 /** True while an AI tool call runs (src/ai/tools.ts callTool), so cards it adds are marked as agent-made. */
 let actingAgent = false
 export function asAgent<T>(fn: () => T): T { const was = actingAgent; actingAgent = true; try { return fn() } finally { actingAgent = was } }
@@ -71,7 +80,16 @@ export const useBoardStore = create<BoardStore>()(
         if (!n) return s
         // a status change stamps the actual dates here, so every way of changing status (card pill, sheet, boards,
         // agent) records them the same
-        return { nodes: { ...s.nodes, [id]: { ...n, ...patch, ...stampActual(n, patch), updatedAt: Date.now() } } }
+        const next = { ...s.nodes, [id]: { ...n, ...patch, ...stampActual(n, patch), updatedAt: Date.now() } }
+        // a new planned date moves what waits on it and what hangs under it (lib/schedule.ts), in the same change:
+        // one undo step in the app, one logged (and revertable) change for an agent
+        if (('start' in patch && patch.start !== n.start) || ('end' in patch && patch.end !== n.end)) {
+          const moved = reschedule(s.nodes, { [id]: { start: next[id].start, end: next[id].end } })
+          const now = Date.now()
+          for (const [mid, d] of Object.entries(moved)) next[mid] = { ...next[mid], ...d, updatedAt: now }
+          if (Object.keys(moved).length) lastCascade = { by: n.title, byId: id, ids: Object.keys(moved), at: now }
+        }
+        return { nodes: next }
       }),
 
       moveNode: (id, x, y) => set((s) => {

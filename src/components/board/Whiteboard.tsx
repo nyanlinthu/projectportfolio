@@ -12,7 +12,7 @@ import { redo, undo } from '@/lib/history'
 import { restack, StackOp, topZ } from '@/lib/stack'
 import { starterTable } from '@/lib/table'
 import { NodeViewMode, PRIORITY_AXIS, STATUS_AXIS, VIEW_MODES } from '@/lib/views'
-import { ROOT_ID, useBoardStore } from '@/store/useBoardStore'
+import { peekCascade, type Cascade, ROOT_ID, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
 import { Person, report, usePresence } from '@/store/usePresence'
 import { canEdit, useSession } from '@/store/useSession'
@@ -578,6 +578,18 @@ export default function Whiteboard(): JSX.Element {
     const t0 = performance.now()
     const tick = (): void => { window.dispatchEvent(new Event(CANVAS_DRAG_EVENT)); if (performance.now() - t0 < Math.max(GLIDE_MS, BRANCH_MS + BRANCH_STEP * BRANCH_STEPS) + 80) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
+  }, [])
+  // "Moved 4 tasks after X": a date change that carried other tasks along says so, with Undo (one step: the cascade)
+  const [cascade, setCascade] = useState<Cascade | null>(null)
+  useEffect(() => {
+    let seen = peekCascade()?.at ?? 0, timer = 0
+    const off = useBoardStore.subscribe(() => {
+      const c = peekCascade()
+      if (!c || c.at === seen) return
+      seen = c.at; setCascade(c)
+      window.clearTimeout(timer); timer = window.setTimeout(() => setCascade(null), 6000)
+    })
+    return () => { off(); window.clearTimeout(timer) }
   }, [])
   // Coming back to the tree (another view, another board, reload, back/forward): no branch is focused, and the lines
   // are measured again once the cards have landed where the layout puts them.
@@ -1162,6 +1174,12 @@ export default function Whiteboard(): JSX.Element {
   return (
     <LinkProvider nodes={nodes} elements={elements} goTo={stableGoTo}>
     <div className="wb">
+      {cascade && (
+        <div className="wb-toast" role="status">
+          <span>Moved {cascade.ids.length} task{cascade.ids.length === 1 ? '' : 's'} after “{cascade.by}”</span>
+          <button onClick={() => { undo(); setCascade(null) }}>Undo</button>
+        </div>
+      )}
       <header className="wb-top">
         <button className={`wb-brand ${inside ? 'is-inside' : ''}`} onClick={() => openNode(ROOT_ID)} aria-label="Home" title="Home">ProjectPortfolio</button>
         {inside && (
