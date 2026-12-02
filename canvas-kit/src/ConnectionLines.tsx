@@ -18,6 +18,9 @@ interface ConnectionLinesProps {
   positions: Record<string, { x: number; y: number }>;
   /** "down" (default, lifeos): parent bottom -> child top. "right": parent right edge -> child left edge (left-to-right trees). */
   direction?: "down" | "right";
+  /** "curve" (default): one S-curve per child. "bus": right angles only, a short trunk down from the parent to a
+   *  shared rail, then a drop to each child; siblings' lines overlap into one trunk instead of a fan of curves. */
+  route?: "curve" | "bus";
 }
 
 interface Rect {
@@ -47,7 +50,7 @@ function getCanvasRect(id: string, zoom: number): Rect | null {
   };
 }
 
-export default function ConnectionLines({ connections, positions, direction = "down" }: ConnectionLinesProps) {
+export default function ConnectionLines({ connections, positions, direction = "down", route = "curve" }: ConnectionLinesProps) {
   const [paths, setPaths] = useState<{ key: string; d: string; dep?: boolean; color?: string; dim?: boolean }[]>([]);
   const rafRef = useRef<number>(0);
   const zoomRef = useContext(CanvasZoomContext);
@@ -71,8 +74,14 @@ export default function ConnectionLines({ connections, positions, direction = "d
           const sy = from.y + from.h;
           const ex = to.x + to.w / 2;
           const ey = to.y;
-          const cy = (sy + ey) / 2;
-          d = `M ${sx} ${sy} C ${sx} ${cy}, ${ex} ${cy}, ${ex} ${ey}`;
+          if (route === "bus" && kind !== "dep") {
+            // the rail sits just under the parent, so every child of one parent shares it
+            const ry = ey > sy ? sy + Math.min(28, (ey - sy) / 2) : (sy + ey) / 2;
+            d = `M ${sx} ${sy} L ${sx} ${ry} L ${ex} ${ry} L ${ex} ${ey}`;
+          } else {
+            const cy = (sy + ey) / 2;
+            d = `M ${sx} ${sy} C ${sx} ${cy}, ${ex} ${cy}, ${ex} ${ey}`;
+          }
         }
         next.push({ key: `${fromId}-${toId}${kind ? "-" + kind : ""}`, d, dep: kind === "dep", color, dim });
       }
@@ -92,7 +101,7 @@ export default function ConnectionLines({ connections, positions, direction = "d
     };
   // positions object reference changes on every setPos call → triggers recompute
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(connections), positions, direction]);
+  }, [JSON.stringify(connections), positions, direction, route]);
 
   if (paths.length === 0) return null;
 
@@ -111,6 +120,7 @@ export default function ConnectionLines({ connections, positions, direction = "d
           strokeOpacity={dim ? 0.2 : color ? 0.95 : dep ? 0.95 : 0.6}
           style={{ transition: "stroke 200ms, stroke-opacity 200ms" }}
           strokeDasharray={dep ? "7 5" : undefined}
+          strokeLinejoin="round"
         />
       ))}
     </svg>

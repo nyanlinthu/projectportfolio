@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
-import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
+import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
 import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, Fish, Network, RectangleHorizontal, RefreshCw, Square, Waypoints } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
@@ -123,7 +123,9 @@ function useFocusId(): [string, (id: string) => void] {
  * pan/zoom surface, drag, connection lines and the roll-up that turns task status into progress up the tree.
  */
 export default function Whiteboard(): JSX.Element {
-  const nodes = useBoardStore((s) => s.nodes)
+  const storedNodes = useBoardStore((s) => s.nodes)
+  // sub-milestones nobody has unfolded yet show folded (lib/board.ts isFolded); display only, nothing is written
+  const nodes = useMemo(() => withDefaultFolds(storedNodes), [storedNodes])
   const selectedId = useBoardStore((s) => s.selectedId)
   const select = useBoardStore((s) => s.select)
   const addNode = useBoardStore((s) => s.addNode)
@@ -203,6 +205,19 @@ export default function Whiteboard(): JSX.Element {
     return out
   }, [focus, board, page])
   const visible = useMemo(() => new Set(list.map((n) => n.id)), [list])
+  // Branch focus (view state only): the branch just unfolded, its path up to the open card and what it revealed stay
+  // bright; the rest of the tree fades back (still tappable: a tap on a faded card moves the focus there).
+  const [branch, setBranch] = useState<string | null>(null)
+  const fadedRef = useRef<Set<string>>(new Set())
+  const branchSet = useMemo(() => {
+    if (!branch || !nodes[branch] || !visible.has(branch)) return null
+    const out = new Set<string>()
+    for (let n: BoardNode | undefined = nodes[branch]; n; n = n.parentId ? nodes[n.parentId] : undefined) { out.add(n.id); if (n.id === focus.id) break }
+    const walk = (id: string): void => { for (const c of board.kids.get(id) ?? []) { if (!visible.has(c.id)) continue; out.add(c.id); walk(c.id) } }
+    walk(branch)
+    return out
+  }, [branch, nodes, visible, board, focus.id])
+  fadedRef.current = branchSet ? new Set(list.filter((n) => !branchSet.has(n.id)).map((n) => n.id)) : new Set()
   // the detail can show any card in the open branch, even one folded away (picked from its parent's list)
   const underFocus = (id: string): boolean => { for (let n = nodes[id]; n; n = n.parentId ? nodes[n.parentId] : undefined as unknown as BoardNode) if (n.id === focus.id) return true; return false }
   // where each card is drawn: stored placement plus the room opened branches make (lib/board.ts displayLayout)
@@ -487,6 +502,7 @@ export default function Whiteboard(): JSX.Element {
   const lastCanvasTap = useRef<{ t: number; x: number; y: number } | null>(null)
   const onCanvasTap = useCallback((cx: number, cy: number) => {
     if (Date.now() - editorClosedAt.current < 350) return // this tap was the one that dismissed the editor
+    setBranch(null)
     if (usePicked.getState().ids.length) { usePicked.getState().clear(); return } // a tap on empty board drops the group
     if (tool === 'connect') { setConnectFrom(null); return }
     if (PLACING.has(tool)) { placeTool(tool, cx, cy); return }
@@ -630,6 +646,28 @@ export default function Whiteboard(): JSX.Element {
     pulseLines()
   }
 
+  // Expand all: every level under the open card unfolds (the same `collapsed` the fold chips and − Tasks set);
+  // when nothing is folded it reads Collapse all and folds every card that has something under it. Clears the focus.
+  const foldables = useMemo(() => {
+    const out: BoardNode[] = []
+    const walk = (id: string): void => { for (const c of board.kids.get(id) ?? []) { if (board.kids.get(c.id)?.length) out.push(c); walk(c.id) } }
+    walk(focus.id)
+    return out
+  }, [board, focus.id])
+  const allOpen = foldables.length > 0 && foldables.every((n) => !isFolded(n, board.kids))
+  const onExpandAll = (): void => {
+    const ids = new Set(foldables.map((n) => n.id))
+    if (!ids.size) return
+    useBoardStore.setState((cur) => {
+      const next = { ...cur.nodes }, now = Date.now()
+      for (const id of ids) if (next[id]) next[id] = { ...next[id], collapsed: allOpen, updatedAt: now }
+      return { nodes: next }
+    })
+    setBranch(null)
+    pulseLines()
+    fitView()
+  }
+
   // One tap selects (after a short wait, so a double-tap never flashes the sheet); two taps open the card.
   const pendingTap = useRef<{ id: string; timer: number; fire: () => void } | null>(null)
   const pickForArrow = useCallback((id: string) => {
@@ -651,6 +689,7 @@ export default function Whiteboard(): JSX.Element {
   }, [])
   const onTap = useCallback((id: string) => {
     lastTouched.current = id
+    setBranch((b) => (b && fadedRef.current.has(id) ? id : b))
     if (toolRef.current === 'connect') { pickForArrow(id); return }
     // Cmd/Ctrl-click or a long press picks the card into the group instead of opening it
     if (pickModifier()) { pick(id); return }
@@ -696,10 +735,13 @@ export default function Whiteboard(): JSX.Element {
     const s = useBoardStore.getState().nodes
     const n = s[id]
     if (!n) return
-    if (!n.collapsed) {
+    const folded = isFolded(n, childMap(s))
+    // unfolding focuses the branch; folding the focused one (or its parent) clears it
+    setBranch((b) => (folded ? id : b && (b === id || !useBoardStore.getState().nodes[b]) ? null : b))
+    if (!folded) {
       const kids = childMap(s), d = dispRef.current, to = d[id]
       const gone: BoardNode[] = []
-      const walk = (x: string): void => { for (const c of kids.get(x) ?? []) { if (d[c.id]) gone.push(c); if (!c.collapsed) walk(c.id) } }
+      const walk = (x: string): void => { for (const c of kids.get(x) ?? []) { if (d[c.id]) gone.push(c); if (!isFolded(c, kids)) walk(c.id) } }
       walk(id)
       if (to && gone.length) {
         const order = [...gone].sort((a, b) => d[b.id].y - d[a.id].y || d[b.id].x - d[a.id].x) // last in, first out
@@ -709,13 +751,13 @@ export default function Whiteboard(): JSX.Element {
         leaveTimer.current = window.setTimeout(() => setLeaving([]), BRANCH_MS + BRANCH_STEP * BRANCH_STEPS + 60)
       }
     } else setLeaving((l) => (l.length ? [] : l))
-    useBoardStore.getState().updateNode(id, { collapsed: !n.collapsed })
+    useBoardStore.getState().updateNode(id, { collapsed: !folded })
     pulseLines()
     // Camera: unfolding frames the card and what it revealed (always on a phone; on a big screen only if some of it
     // would be off-screen). Folding glides back to the view from before the unfold.
     const c = canvasRef.current, area = areaRef.current
     if (!c || !area) return
-    if (!n.collapsed) {
+    if (!folded) {
       setMoreBelow(null)
       const back = viewBefore.current.get(id)
       viewBefore.current.delete(id)
@@ -725,7 +767,7 @@ export default function Whiteboard(): JSX.Element {
     const after = useBoardStore.getState().nodes, kids = childMap(after)
     const lay = laneModeRef.current ? laneLayout(after[focusRef.current] ?? after[ROOT_ID], kids, wrapRef.current, (after[focusRef.current] ?? after[ROOT_ID]).laneDir === 'cols' ? 'cols' : 'rows').pos : displayLayout(after[focusRef.current] ?? after[ROOT_ID], kids, wrapRef.current)
     const ids = [id]
-    const walk = (x: string): void => { for (const k of kids.get(x) ?? []) { ids.push(k.id); if (!k.collapsed) walk(k.id) } }
+    const walk = (x: string): void => { for (const k of kids.get(x) ?? []) { ids.push(k.id); if (!isFolded(k, kids)) walk(k.id) } }
     walk(id)
     const boxes = ids.map((k) => lay[k]).filter(Boolean)
     if (!boxes.length) return
@@ -896,7 +938,7 @@ export default function Whiteboard(): JSX.Element {
         if (k === 'd') { e.preventDefault(); pasteRef.current.duplicate(); return }
       }
       if (e.key === 'Escape') { setTool('select'); setConnectFrom(null); if (!typing) setSelectedEl(null) }
-      if (e.key === 'Escape') usePicked.getState().clear()
+      if (e.key === 'Escape') { usePicked.getState().clear(); setBranch(null) }
       if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && pasteRef.current.editable) deleteSelection(false)
     }
     // Delete / Backspace, and the second half of a cut. Everything picked goes: board elements, and cards with what
@@ -1128,6 +1170,7 @@ export default function Whiteboard(): JSX.Element {
         {editable && treeView && !page && list.length > 2 && <>
           <button className="wb-tidy" onClick={() => onFoldLevel('task')} title="Fold away the tasks (in the project you last touched)">− Tasks</button>
           <button className="wb-tidy" onClick={() => onFoldLevel('milestone')} title="Fold away the milestones (in the project you last touched)">− Milestones</button>
+          {foldables.length > 0 && <button className="wb-tidy" onClick={onExpandAll} title={allOpen ? 'Fold every level back' : 'Unfold every level: milestones, sub-milestones, tasks, sub-tasks'}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
         </>}
         {!page && <span className="wb-top-stat" style={{ color: focusView.color }}>
           <i style={{ background: focusView.color }} />
@@ -1165,7 +1208,7 @@ export default function Whiteboard(): JSX.Element {
                 {!b.count && <span className="wb-lane-hint">Drop cards here</span>}
               </div>
             ))}
-            {treeView && <ConnectionLines connections={connections} positions={positions} />}
+            {treeView && <ConnectionLines connections={connections} positions={positions} route="bus" />}
             <RelationLines relations={relations} elements={shownElements} tick={shownElements} selectedId={selectedEl} onSelect={onSelectRelation} editable={editable} />
             {page?.kind === 'plan' && (
               <section className="wb-plandoc freeform-el" aria-label={pageTitle(page)}>
@@ -1192,13 +1235,14 @@ export default function Whiteboard(): JSX.Element {
               const from = n.id !== focus.id && n.parentId !== focus.id && n.parentId ? disp[n.parentId] : undefined
               const at = disp[n.id]
               return (
-              <div key={n.id} className={`wb-node${hl.has(n.id) ? ' is-hl' : hl.size && n.id !== focus.id ? ' is-dim' : ''}${from && at ? ' is-born' : ''}`} data-canvas-id={n.id} data-rel-id={n.id} onPointerDownCapture={() => raise(n.id)}
+              <div key={n.id} className={`wb-node${hl.has(n.id) ? ' is-hl' : hl.size && n.id !== focus.id ? ' is-dim' : ''}${from && at ? ' is-born' : ''}${branchSet && !branchSet.has(n.id) ? ' is-faded' : ''}`} data-canvas-id={n.id} data-rel-id={n.id} onPointerDownCapture={() => raise(n.id)}
                 style={{ left: at?.x ?? n.x, top: at?.y ?? n.y, '--z': n.z ?? 0, '--hl': hl.get(n.id),
                   ...(from && at ? { '--fx': `${from.x - at.x}px`, '--fy': `${from.y - at.y}px`, '--i': bornRank.get(n.id) ?? 0 } : {}) } as React.CSSProperties}>
                 <BoardCard node={disp[n.id] ? { ...n, x: disp[n.id].x, y: disp[n.id].y } : n} view={board.view(n)} selected={selectedId === n.id || connectFrom === n.id}
                   onTap={onTap} onMove={onMove} onAddChild={onAddChild} onCycleStatus={onCycleStatus}
                   canAdd={editable} canStatus={editable || (!!myUid && n.assigneeUid === myUid)}
                   childCount={n.id === focus.id ? 0 : board.kids.get(n.id)?.length ?? 0} onToggleFold={onToggleFold}
+                  sub={isSubMilestone(n, board.kids) ? subMilestoneInfo(n, board.kids) : undefined}
                   plans={n.kind === 'project' ? plansCount.get(n.id) ?? null : undefined} onOpenPlans={n.kind === 'project' ? onOpenPlans : undefined} />
                 <PeerMark id={n.id} />
               </div>

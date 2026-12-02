@@ -27,6 +27,39 @@ export const PRIORITIES: { id: Priority; name: string; hint: string; color: stri
   { id: 'defer', name: 'Defer', hint: 'Neither, for later', color: '#7FB3D5' },
 ]
 export const KIND_LABEL: Record<NodeKind, string> = { portfolio: 'Portfolio', project: 'Project', milestone: 'Milestone', task: 'Task' }
+/** A task with tasks under it reads as a sub-milestone: it groups work, it is not a piece of work itself. */
+export const isSubMilestone = (n: BoardNode, kids: ChildMap): boolean => n.kind === 'task' && (kids.get(n.id)?.length ?? 0) > 0
+export const kindLabel = (n: BoardNode, kids: ChildMap): string => (isSubMilestone(n, kids) ? 'Sub-milestone' : KIND_LABEL[n.kind])
+/** Short label of a priority for a chip ("Urgent", "Plan", …): the same list and colours as the board by priority. */
+export const priorityChip = (p?: Priority): { name: string; color: string } | null => {
+  const x = PRIORITIES.find((q) => q.id === p)
+  return x ? { name: x.name.split(' · ')[0], color: x.color } : null
+}
+/**
+ * Folded or not as the tree shows it. A sub-milestone nobody has unfolded yet starts folded (its count shows), so a
+ * milestone reads as a short row of sub-milestones instead of every task at once. Unfolding stores collapsed: false.
+ */
+export const isFolded = (n: BoardNode, kids: ChildMap): boolean => n.collapsed ?? isSubMilestone(n, kids)
+/** The board as the tree draws it: `collapsed` filled in with its default (see isFolded). Display only, never stored. */
+export function withDefaultFolds(nodes: Record<string, BoardNode>): Record<string, BoardNode> {
+  const kids = childMap(nodes)
+  let out: Record<string, BoardNode> | null = null
+  for (const n of Object.values(nodes)) if (n.collapsed === undefined && isSubMilestone(n, kids)) { out ??= { ...nodes }; out[n.id] = { ...n, collapsed: true } }
+  return out ?? nodes
+}
+/** What a sub-milestone card says about the open work under it: the earliest planned finish, and how much is urgent. */
+export function subMilestoneInfo(n: BoardNode, kids: ChildMap): { nextDue?: string; urgent: number } {
+  let nextDue: string | undefined, urgent = 0
+  const walk = (id: string): void => { for (const c of kids.get(id) ?? []) {
+    if (kids.get(c.id)?.length) { walk(c.id); continue }
+    if (c.status === 'done') continue
+    if (c.end && (!nextDue || c.end < nextDue)) nextDue = c.end
+    if (c.priority === 'urgent') urgent++
+  } }
+  walk(n.id)
+  return { nextDue, urgent }
+}
+
 export const KIND_COLOR: Record<NodeKind, string> = { portfolio: '#C9A64B', project: '#D9925B', milestone: '#7FB3D5', task: '#8A93A6' }
 
 /** What the + on a card creates. Tasks can nest (sub-tasks / work packages) to any depth. */
@@ -377,23 +410,50 @@ export const BRANCH_W = 250 // a little wider than a slot, so neighbouring + and
  * centred under it, and any of them that is unfolded too opens its own branch under it, pushing the rows below
  * down. `depth` is how far the cards under the parent's row must move to make room.
  */
+/**
+ * An unfolded card's branch, laid out as a tidy tree: its children in one row centred under it, each child given as
+ * much width as its own open branch needs, so sibling branches sit side by side and never overlap or interleave
+ * (an open sub-milestone's tasks hang directly under it, in its own column). Only a long row of plain cards with
+ * nothing open under them wraps into a `wrap`-wide grid. Derived for display; nothing is stored.
+ */
 function placeBranch(e: BoardNode, at: { x: number; y: number }, kids: ChildMap, wrap: number): { pos: Record<string, { x: number; y: number }>; depth: number } {
-  // oldest on the left, newest on the right when every sibling has a date; otherwise the order the user placed them in
-  const all = kids.get(e.id) ?? []
-  const dated = all.length > 0 && all.every((c) => dateKey(c, kids))
-  const cs = [...all].sort((a, b) => (dated ? byDate(kids)(a, b) : 0) || a.y - b.y || a.x - b.x || a.createdAt - b.createdAt)
   const pos: Record<string, { x: number; y: number }> = {}
-  const cols = Math.min(cs.length, wrap)
-  cs.forEach((c, i) => { pos[c.id] = { x: at.x + ((i % wrap) - (cols - 1) / 2) * BRANCH_W, y: at.y + LEVEL_H + 30 + Math.floor(i / wrap) * ROW_H } })
-  for (const c of cs) {
-    if (c.collapsed || !(kids.get(c.id)?.length)) continue
-    const cAt = pos[c.id]
-    const sub = placeBranch(c, cAt, kids, wrap)
-    for (const id of Object.keys(pos)) if (pos[id].y > cAt.y + 100) pos[id] = { x: pos[id].x, y: pos[id].y + sub.depth }
-    Object.assign(pos, sub.pos)
+  const order = (n: BoardNode): BoardNode[] => {
+    // oldest on the left, newest on the right when every sibling has a date; otherwise the order the user placed them in
+    const all = kids.get(n.id) ?? []
+    const dated = all.length > 0 && all.every((c) => dateKey(c, kids))
+    return [...all].sort((a, b) => (dated ? byDate(kids)(a, b) : 0) || a.y - b.y || a.x - b.x || a.title.localeCompare(b.title) || a.createdAt - b.createdAt)
   }
-  const bottom = Math.max(at.y, ...Object.values(pos).map((p) => p.y))
-  return { pos, depth: cs.length ? bottom - at.y - 5 : 0 }
+  const open = (n: BoardNode): boolean => !n.collapsed && (kids.get(n.id)?.length ?? 0) > 0
+  const grid = (n: BoardNode): boolean => { const cs = kids.get(n.id) ?? []; return cs.length > wrap && !cs.some(open) }
+  const widthMemo = new Map<string, number>()
+  const width = (n: BoardNode): number => {
+    if (widthMemo.has(n.id)) return widthMemo.get(n.id)!
+    const cs = order(n)
+    const w = !open(n) ? BRANCH_W : grid(n) ? wrap * BRANCH_W : Math.max(BRANCH_W, cs.reduce((a, c) => a + width(c), 0))
+    widthMemo.set(n.id, w)
+    return w
+  }
+  let bottom = at.y
+  const place = (n: BoardNode, nAt: { x: number; y: number }): void => {
+    const cs = order(n), y = nAt.y + LEVEL_H + 30
+    if (grid(n)) {
+      const cols = Math.min(cs.length, wrap)
+      cs.forEach((c, i) => { pos[c.id] = { x: nAt.x + ((i % wrap) - (cols - 1) / 2) * BRANCH_W, y: y + Math.floor(i / wrap) * ROW_H }; bottom = Math.max(bottom, pos[c.id].y) })
+      return
+    }
+    const total = cs.reduce((a, c) => a + width(c), 0)
+    let left = nAt.x - total / 2 + BRANCH_W / 2
+    for (const c of cs) {
+      const w = width(c)
+      pos[c.id] = { x: left + (w - BRANCH_W) / 2, y }
+      bottom = Math.max(bottom, y)
+      left += w
+      if (open(c)) place(c, pos[c.id])
+    }
+  }
+  place(e, at)
+  return { pos, depth: Object.keys(pos).length ? bottom - at.y - 5 : 0 }
 }
 
 /** Cards in one row at most this many across; more wrap into a grid (Tidy, revealed branches, a card opened up). */

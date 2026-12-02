@@ -1205,3 +1205,25 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 .wb-vsub-bar s { display: block; height: 100%; background: #92A524; text-decoration: none; }
 .wb-vsub-head.is-static { cursor: default; }
 .wb-vsub.is-loose .wb-vsub-head b { color: var(--gray); }
+
+/* Tree cards: priority stripe + chip, due date, initials (one wrapping footer row) */
+.wb-card.has-prio::after { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--prio); pointer-events: none; }
+.wb-pillrow { flex-wrap: wrap; row-gap: 0; }
+.wb-facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; margin-left: auto; }
+.wb-facts.is-sub { display: flex; margin: 6px 0 0; }
+.wb-prio, .wb-due, .wb-ini { font: 600 10px/1 var(--mono); letter-spacing: .04em; white-space: nowrap; }
+.wb-prio { padding: 3px 6px; border: 1px solid; border-radius: 999px; text-transform: uppercase; }
+.wb-due { color: var(--gray); }
+.wb-due.is-late { color: #E5736B; }
+.wb-ini { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(245,239,226,.12); color: var(--cream); }
+@media (max-width: 420px) { .wb-pillrow .wb-due { display: none; } }
+
+/* Sub-milestones: a grouping, read as such: own chip colour, a bigger card, the progress bar up front */
+.wb-card.is-sub { --accent: #B39DDB; min-width: 200px; padding-top: 12px; padding-bottom: 12px; border-color: color-mix(in srgb, #B39DDB 55%, transparent); }
+.wb-card.is-sub .wb-kind { color: #B39DDB; }
+.wb-card.is-sub .wb-title { font-size: 1.06em; font-weight: 600; }
+.wb-card.is-sub .wb-bar { height: 7px; }
+
+/* Branch focus: the rest of the tree steps back but stays tappable */
+.wb-node.is-faded { opacity: .35; transition: opacity .22s ease; }
+.wb-node { transition: opacity .22s ease; }
