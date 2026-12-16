@@ -3,7 +3,7 @@ import { useCanvasDrag } from 'canvas-kit'
 import { BoardView, ChildMap, KIND_LABEL, nextChildSpot, todayYmd } from '@/lib/board'
 import { topZ } from '@/lib/stack'
 import { RiskChip, riskNote, useRiskMap } from './RiskSheet'
-import { BoardAxis, BoardColumnDef, BoardLane, boardLanes, subMilestones, dayOf, taskContext, timelineRows, TimelineRow, ymdOf } from '@/lib/views'
+import { BoardAxis, BoardColumnDef, BoardLane, boardLanes, subMilestones, dayOf, taskContext, timelineRows, TimelineHead, TimelineRow, ymdOf } from '@/lib/views'
 import { useBoardStore } from '@/store/useBoardStore'
 import { actualSpan, linkPatch, plannedSpan } from '@/lib/dates'
 import { BoardNode, NodeKind } from '@/types'
@@ -467,7 +467,10 @@ export function NodeTimeline({ foldCmd, focus, nodes, board, selectedId, onSelec
   const updateNode = useBoardStore((s) => s.updateNode)
   // inside a project or milestone everything starts unfolded; the portfolio starts as a list of its projects
   const [open, setOpen] = useState<Set<string>>(() => new Set(focus.kind === 'portfolio' ? [] : Object.keys(nodes)))
-  const { rows } = useMemo(() => timelineRows(focus, board.kids, board, open), [focus, board, open])
+  // priority sections (from the portfolio): Done starts folded; remembered while the view is open
+  const [shut, setShut] = useState<Set<string>>(() => new Set(['Done']))
+  const { rows, heads } = useMemo(() => timelineRows(focus, board.kids, board, open, shut), [focus, board, open, shut])
+  const headAt = (i: number): TimelineHead[] => heads.filter((h) => h.at === i)
   const toggle = (id: string): void => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   // a row opens to show what is under it: to show down to a level, open every row above that level
   const RANK: Record<NodeKind, number> = { portfolio: 0, project: 1, milestone: 2, task: 3 }
@@ -555,7 +558,14 @@ export function NodeTimeline({ foldCmd, focus, nodes, board, selectedId, onSelec
   // dependency arrows between rows on screen: from the end of the one that must finish to the start of the one waiting
   const yOf = new Map<string, number>()
   let rowCount = 0
-  for (const r of rows) { yOf.set(r.node.id, rowCount * ROW_H + ROW_H / 2 - 4); rowCount += adding === r.node.id ? 2 : 1 }
+  rows.forEach((r, i) => { rowCount += headAt(i).length; yOf.set(r.node.id, rowCount * ROW_H + ROW_H / 2 - 4); rowCount += adding === r.node.id ? 2 : 1 })
+  rowCount += headAt(rows.length).length
+  const headRow = (h: TimelineHead): JSX.Element[] => [
+    <button key={`h-${h.name}`} className="wb-vtime-name wb-vtime-head" style={{ height: ROW_H, ['--sec' as string]: h.color }} aria-expanded={h.open}
+      onClick={() => setShut((s) => { const n = new Set(s); if (n.has(h.name)) n.delete(h.name); else n.add(h.name); return n })}>
+      <i>{h.open ? '▾' : '▸'}</i><b>{h.name}</b><em>{h.count}</em></button>,
+    <div key={`h-${h.name}-l`} className="wb-vtime-lane wb-vtime-headlane" style={{ height: ROW_H, ['--sec' as string]: h.color }} />,
+  ]
   const byId = new Map(rows.map((r) => [r.node.id, r]))
   // a bar is drawn at least as wide as its label, so its visible end can lie past its last day: measure the real edges
   const [edges, setEdges] = useState<Record<string, [number, number]>>({})
@@ -613,6 +623,7 @@ export function NodeTimeline({ foldCmd, focus, nodes, board, selectedId, onSelec
           const aEnd = act.end ?? (act.start ? todayYmd() : undefined)
           const canAdd = canEdit && r.node.kind !== 'task'
           const out = [
+            ...headAt(i).flatMap(headRow),
             <div key={`${r.node.id}-n`} className={`wb-vtime-name ${sel ? 'is-selected' : ''}`} style={{ paddingLeft: 10 + r.depth * 16, height: ROW_H }}>
               <button className="wb-vtime-fold" onClick={() => r.expandable && toggle(r.node.id)} aria-label={r.expandable ? (open.has(r.node.id) ? 'Fold' : 'Unfold') : undefined} tabIndex={r.expandable ? 0 : -1}>{r.expandable ? (open.has(r.node.id) ? '▾' : '▸') : ''}</button>
               <button className="wb-vtime-title" title={r.node.title} onClick={() => onSelect(r.node.id)}><span>{r.node.title || 'Untitled'}</span></button>
@@ -646,6 +657,7 @@ export function NodeTimeline({ foldCmd, focus, nodes, board, selectedId, onSelec
           }
           return out
         })}
+        {headAt(rows.length).flatMap(headRow)}
       </div>
       {rows.length === 0 && <p className="wb-view-empty">Nothing here yet. Add something below.</p>}
       {canEdit && <AddBar focus={focus} nodes={nodes} board={board} withDates />}

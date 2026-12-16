@@ -840,6 +840,10 @@ body.is-linking .wb-vtime-lane:hover { background-color: rgba(201,166,75,.08); }
 /* ---- swimlanes ---- */
 :root { --lane-0: #C9A64B; --lane-1: #7FB3D5; --lane-2: #92A524; --lane-3: #E59A8C; --lane-4: #A98FD6; --lane-5: #5FB8A8; }
 .wb-lane { position: absolute; pointer-events: none; z-index: 0; border: 1px solid color-mix(in srgb, var(--lane) 45%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--lane) 7%, transparent); }
+.wb-vtime-head { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-left: 4px solid var(--sec); background: color-mix(in srgb, var(--sec) 14%, transparent); color: var(--sec); font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; text-align: left; padding-left: 10px; }
+.wb-vtime-head i { font-style: normal; width: 14px; }
+.wb-vtime-head em { font-style: normal; font-weight: 500; color: var(--gray); letter-spacing: 0; }
+.wb-vtime-headlane { background: color-mix(in srgb, var(--sec) 8%, transparent); border-top: 1px solid color-mix(in srgb, var(--sec) 45%, transparent); }
 .wb-lane.is-empty { border-style: dashed; }
 .wb-lane-label { position: absolute; left: 14px; top: 10px; display: flex; align-items: baseline; gap: 8px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lane); }
 .wb-lane-label b { font-weight: 500; color: var(--gray); letter-spacing: 0; }

@@ -1,4 +1,4 @@
-import { BoardView, ChildMap, PRIORITIES, STATUSES } from '@/lib/board'
+import { BoardView, ChildMap, laneColor, PRIORITIES, PRIORITY_LANES, STATUSES } from '@/lib/board'
 import { BoardNode, Priority } from '@/types'
 
 // Other ways of looking at the same cards. Nothing here stores anything: a view is a different arrangement of
@@ -111,6 +111,22 @@ export interface TimelineRow {
   label: string
   expandable: boolean
 }
+/** A priority section's header, drawn just before row `at` (rows.length = after the last row). */
+export interface TimelineHead { at: number; name: string; color: string; count: number; open: boolean }
+
+/**
+ * The portfolio's projects in their priority lanes, in lane order (Urgent, Plan, Delegate, Defer, Done, then
+ * Not sorted); inside a section the order stays as it was. The lane is the project's priority (lib/board.ts
+ * priorityLaneSync), so the timeline and the board always agree. No sections when no project has a priority lane.
+ */
+export const NOT_SORTED = 'Not sorted'
+export function prioritySections(projects: BoardNode[]): { name: string; color: string; items: BoardNode[] }[] | null {
+  const laneOf = (p: BoardNode): string => (p.lane && PRIORITY_LANES.includes(p.lane) ? p.lane : NOT_SORTED)
+  if (!projects.some((p) => laneOf(p) !== NOT_SORTED)) return null
+  return [...PRIORITY_LANES, NOT_SORTED]
+    .map((name) => ({ name, color: laneColor(name) ?? '#8A93A6', items: projects.filter((p) => laneOf(p) === name) }))
+    .filter((s) => s.items.length)
+}
 
 function span(n: BoardNode, kids: ChildMap): [string, string] | null {
   const mine = n.start || n.end ? ([n.start ?? n.end, n.end ?? n.start] as [string, string]) : null
@@ -120,16 +136,24 @@ function span(n: BoardNode, kids: ChildMap): [string, string] | null {
   return [all.map((s) => s[0]).sort()[0], all.map((s) => s[1]).sort().reverse()[0]]
 }
 
-export function timelineRows(focus: BoardNode, kids: ChildMap, board: BoardView, open: Set<string>): { rows: TimelineRow[]; undated: BoardNode[] } {
-  const rows: TimelineRow[] = []
+export function timelineRows(focus: BoardNode, kids: ChildMap, board: BoardView, open: Set<string>, shut: Set<string> = new Set()): { rows: TimelineRow[]; heads: TimelineHead[]; undated: BoardNode[] } {
+  const rows: TimelineRow[] = [], heads: TimelineHead[] = []
   const walk = (n: BoardNode, depth: number): void => {
     const s = span(n, kids), v = board.view(n), children = kids.get(n.id) ?? []
     rows.push({ node: n, depth, start: s?.[0], end: s?.[1], pct: n.kind === 'task' && v.leaf ? (n.status === 'done' ? 100 : 0) : v.pct, color: v.color, label: v.label, expandable: children.length > 0 })
     if (open.has(n.id)) children.forEach((c) => walk(c, depth + 1))
   }
   // from the portfolio the rows are its projects; inside anything else, that card leads the list
-  if (focus.kind === 'portfolio') (kids.get(focus.id) ?? []).forEach((c) => walk(c, 0)); else walk(focus, 0)
-  return { rows, undated: under(focus.id, kids).filter((t) => isLeafTask(t, kids) && !t.start && !t.end) }
+  if (focus.kind === 'portfolio') {
+    const top = kids.get(focus.id) ?? []
+    const secs = prioritySections(top)
+    if (!secs) top.forEach((c) => walk(c, 0))
+    else for (const s of secs) {
+      heads.push({ at: rows.length, name: s.name, color: s.color, count: s.items.length, open: !shut.has(s.name) })
+      if (!shut.has(s.name)) s.items.forEach((c) => walk(c, 0))
+    }
+  } else walk(focus, 0)
+  return { rows, heads, undated: under(focus.id, kids).filter((t) => isLeafTask(t, kids) && !t.start && !t.end) }
 }
 
 const DAY = 86_400_000

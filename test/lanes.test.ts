@@ -77,3 +77,22 @@ console.log('all lane tests passed')
   assert.deepEqual(priorityLaneSync({ ...ns, t: { ...mk('t', 'p'), kind: 'task' } as BoardNode }, 't', { priority: 'urgent' }), {})
 }
 console.log('lanes priority sync ok')
+
+// ---- timeline sections follow the priority lanes ----------------------------------------------------------------
+{
+  const { prioritySections, timelineRows } = await import('../src/lib/views')
+  const { deriveBoard, childMap: cm } = await import('../src/lib/board')
+  const root = { ...mk('root', undefined), kind: 'portfolio' } as BoardNode
+  const ps = [mk('a', 'root'), mk('b', 'root', { lane: 'Defer', priority: 'defer' }), mk('c', 'root', { lane: 'Urgent · must do', priority: 'urgent' }), mk('d', 'root', { lane: 'Done' })]
+  // no priorities anywhere: no sections
+  assert.equal(prioritySections([mk('x', 'root')]), null)
+  // lane order, Not sorted last, empty lanes left out
+  assert.deepEqual(prioritySections(ps)!.map((s) => [s.name, s.items.map((i) => i.id).join()]), [['Urgent · must do', 'c'], ['Defer', 'b'], ['Done', 'd'], ['Not sorted', 'a']])
+  const nodes = Object.fromEntries([root, ...ps].map((n) => [n.id, n]))
+  const board = deriveBoard(nodes)
+  // a folded section keeps its header and hides its projects; headers sit before the rows they lead
+  const r = timelineRows(root, cm(nodes), board, new Set(), new Set(['Done']))
+  assert.deepEqual(r.rows.map((x) => x.node.id), ['c', 'b', 'a'])
+  assert.deepEqual(r.heads.map((h) => [h.name, h.at, h.open]), [['Urgent · must do', 0, true], ['Defer', 1, true], ['Done', 2, false], ['Not sorted', 2, true]])
+}
+console.log('timeline sections ok')
