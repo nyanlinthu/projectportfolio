@@ -192,7 +192,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'update_work_item',
-    description: 'Change a work item: title, and for tasks the status, priority (empty string clears it), assignee and planned dates (YYYY-MM-DD). Progress cannot be set; it follows from task status. Changing planned dates moves the tasks that wait on it (keeping their gap) and, for a milestone/sub-milestone, the dated tasks under it; done tasks never move. The answer lists them in also_moved.',
+    description: 'Change a work item: title, for tasks the status, for tasks and projects the priority (empty string clears it; a project priority is also its swimlane on the parent board), the assignee and planned dates (YYYY-MM-DD). Progress cannot be set; it follows from task status. Changing planned dates moves the tasks that wait on it (keeping their gap) and, for a milestone/sub-milestone, the dated tasks under it; done tasks never move. The answer lists them in also_moved.',
     input_schema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, status: { type: 'string', enum: STATUS_IDS }, priority: { type: 'string', enum: [...PRIORITY_IDS, ''] }, assignee: { type: 'string' }, start: { type: 'string', description: 'planned start YYYY-MM-DD (any kind)' }, end: { type: 'string', description: 'planned finish' }, actual_start: { type: 'string', description: 'tasks: when work really started' }, actual_end: { type: 'string', description: 'tasks: when it really finished' } }, required: ['id'] },
     run: (a) => {
       const n = needNode(a.id)
@@ -204,7 +204,7 @@ const TOOLS: Tool[] = [
         patch.status = a.status as Status
       }
       if (a.priority !== undefined) {
-        if (n.kind !== 'task') throw new Error('Only tasks have a priority')
+        if (n.kind !== 'task' && n.kind !== 'project') throw new Error('Only tasks and projects have a priority')
         if (a.priority !== '' && !PRIORITY_IDS.includes(a.priority as Priority)) throw new Error(`priority must be one of ${PRIORITY_IDS.join(', ')} or empty`)
         patch.priority = (a.priority as Priority) || undefined
       }

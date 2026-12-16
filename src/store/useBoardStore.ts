@@ -5,6 +5,7 @@ import { startingBoard } from '@/data/seed'
 import { STORE_KEYS } from '@/lib/demo'
 import { stampActual } from '@/lib/dates'
 import { reschedule } from '@/lib/schedule'
+import { priorityLaneSync } from '@/lib/board'
 import { BoardNode, NodeKind } from '@/types'
 
 export const ROOT_ID = 'portfolio'
@@ -81,6 +82,8 @@ export const useBoardStore = create<BoardStore>()(
         // a status change stamps the actual dates here, so every way of changing status (card pill, sheet, boards,
         // agent) records them the same
         const next = { ...s.nodes, [id]: { ...n, ...patch, ...stampActual(n, patch), updatedAt: Date.now() } }
+        // a project's priority and its swimlane are one choice (lib/board.ts priorityLaneSync)
+        for (const [k, d] of Object.entries(priorityLaneSync(s.nodes, id, patch))) next[k] = { ...next[k], ...d, updatedAt: Date.now() }
         // a new planned date moves what waits on it and what hangs under it (lib/schedule.ts), in the same change:
         // one undo step in the app, one logged (and revertable) change for an agent
         if (('start' in patch && patch.start !== n.start) || ('end' in patch && patch.end !== n.end)) {

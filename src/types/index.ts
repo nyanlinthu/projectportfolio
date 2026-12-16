@@ -18,7 +18,8 @@ export interface BoardNode {
   y: number
   /** Tasks only. Containers (anything with children) derive theirs. */
   status?: Status
-  /** Tasks only. Where it sits on the priority board; absent until someone sorts it. */
+  /** Tasks: where it sits on the priority board. Projects: also its swimlane on the parent's board (lib/board.ts
+   *  priorityLaneSync). Absent until someone sorts it. */
   priority?: Priority
   /** Swimlane this card sits in, among its siblings (e.g. "Esports"). Absent = the Unsorted lane. */
   lane?: string

@@ -26,6 +26,32 @@ export const PRIORITIES: { id: Priority; name: string; hint: string; color: stri
   { id: 'delegate', name: 'Delegate', hint: 'Urgent, not important', color: '#C9A64B' },
   { id: 'defer', name: 'Defer', hint: 'Neither, for later', color: '#7FB3D5' },
 ]
+/**
+ * A project's Eisenhower priority and its swimlane are one choice on its parent's board: the four priority lanes
+ * are named after PRIORITIES. Setting the priority puts the project in that lane (and makes the four lanes, in
+ * order, ahead of any others); dropping it into a priority lane sets the priority; moving it out of one clears it.
+ * Returns the node changes to merge in; {} when nothing follows.
+ */
+export const PRIORITY_LANES = PRIORITIES.map((p) => p.name)
+export function priorityLaneSync(nodes: Record<string, BoardNode>, id: string, patch: Partial<BoardNode>): Record<string, Partial<BoardNode>> {
+  const n = nodes[id]
+  if (!n || n.kind !== 'project') return {}
+  const out: Record<string, Partial<BoardNode>> = {}
+  if ('priority' in patch) {
+    const lane = PRIORITIES.find((p) => p.id === patch.priority)?.name
+    if (lane) {
+      out[id] = { lane }
+      const parent = n.parentId ? nodes[n.parentId] : undefined
+      const have = parent?.lanes ?? []
+      if (parent && !PRIORITY_LANES.every((l) => have.includes(l))) out[parent.id] = { lanes: [...PRIORITY_LANES, ...have.filter((l) => !PRIORITY_LANES.includes(l))] }
+    } else if (n.lane && PRIORITY_LANES.includes(n.lane)) out[id] = { lane: undefined }
+  } else if ('lane' in patch && patch.lane !== n.lane) {
+    const p = PRIORITIES.find((x) => x.name === patch.lane)
+    if (p) out[id] = { priority: p.id }
+    else if (n.priority) out[id] = { priority: undefined }
+  }
+  return out
+}
 export const KIND_LABEL: Record<NodeKind, string> = { portfolio: 'Portfolio', project: 'Project', milestone: 'Milestone', task: 'Task' }
 /** A task with tasks under it reads as a sub-milestone: it groups work, it is not a piece of work itself. */
 export const isSubMilestone = (n: BoardNode, kids: ChildMap): boolean => n.kind === 'task' && (kids.get(n.id)?.length ?? 0) > 0
@@ -481,7 +507,8 @@ export function tidyRow(cards: BoardNode[], left: number, y: number, kids: Child
   const ROW = '~row'
   const k2: ChildMap = new Map(kids); k2.set(ROW, cards)
   const fake = { id: ROW, kind: 'milestone', title: '', x: 0, y: y - LEVEL_H - 30, weight: 1, after: [], createdAt: 0, updatedAt: 0 } as BoardNode
-  const br = placeBranch(fake, { x: 0, y: fake.y }, k2, Math.max(wrap, cards.length))
+  // the same `wrap`-wide grid the lane uses while everything is folded: opening a card must not reflow the lane
+  const br = placeBranch(fake, { x: 0, y: fake.y }, k2, wrap)
   const minX = Math.min(...cards.map((c) => br.pos[c.id].x)), dx = left - minX
   const pos: Record<string, { x: number; y: number }> = {}
   let bottom = y

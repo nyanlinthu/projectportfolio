@@ -56,3 +56,21 @@ assert.ok(col('Esports').right <= col('Ops').left + 1 && col('Ops').right <= col
 assert.ok(c.pos.a.x >= col("Esports").left && c.pos.a.x + 190 <= col("Esports").right + 24)
 assert.equal(laneAt(c.bands, 'cols', c.pos.d.x + 95, 400), UNSORTED)
 console.log('all lane tests passed')
+
+// ---- a project's priority and its swimlane are one choice -------------------------------------------------------
+{
+  const { priorityLaneSync, PRIORITY_LANES } = await import('../src/lib/board')
+  const ns: Record<string, BoardNode> = { root: mk('root', undefined, { lanes: ['Esports'] }), p: mk('p', 'root'), q: mk('q', 'root', { lane: 'Plan', priority: 'plan' }) }
+  // setting a priority moves it into that lane and puts the four priority lanes first, keeping the others
+  const a = priorityLaneSync(ns, 'p', { priority: 'urgent' })
+  assert.equal(a.p.lane, PRIORITY_LANES[0])
+  assert.deepEqual(a.root.lanes, [...PRIORITY_LANES, 'Esports'])
+  // clearing it takes it out of the priority lane
+  assert.deepEqual(priorityLaneSync(ns, 'q', { priority: undefined }), { q: { lane: undefined } })
+  // dropping into a priority lane sets the priority; into another lane clears it
+  assert.deepEqual(priorityLaneSync(ns, 'p', { lane: 'Defer' }), { p: { priority: 'defer' } })
+  assert.deepEqual(priorityLaneSync(ns, 'q', { lane: 'Esports' }), { q: { priority: undefined } })
+  // tasks are untouched
+  assert.deepEqual(priorityLaneSync({ ...ns, t: { ...mk('t', 'p'), kind: 'task' } as BoardNode }, 't', { priority: 'urgent' }), {})
+}
+console.log('lanes priority sync ok')

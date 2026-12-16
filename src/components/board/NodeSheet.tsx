@@ -132,8 +132,9 @@ export default function NodeSheet({ node, view, path, operators, lateDays, onClo
         </div>
       )}
 
-      {isTask && view.leaf && (
-        // the same field the priority board's columns set; tapping the one that is on clears it
+      {((isTask && view.leaf) || node.kind === 'project') && (
+        // the same field the priority board's columns set; tapping the one that is on clears it. On a project it is
+        // also its swimlane on the parent's board (lib/board.ts priorityLaneSync)
         <div className="wb-statuses wb-priorities" role="group" aria-label="Priority">
           {PRIORITIES.map((p) => {
             const on = node.priority === p.id

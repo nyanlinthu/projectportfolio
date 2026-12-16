@@ -66,7 +66,7 @@ function BoardCard({ node, view, selected, onTap, onMove, onAddChild, onCycleSta
   const isTask = node.kind === 'task'
   const accent = isTask ? view.color : KIND_COLOR[node.kind]
   // a leaf task's Eisenhower priority is an edge stripe and a chip (same colours as the board by priority), never a fill
-  const prio = isTask && !sub ? priorityChip(node.priority) : null
+  const prio = (isTask && !sub) || node.kind === 'project' ? priorityChip(node.priority) : null
   const late = !!node.end && node.status !== 'done' && node.end < todayYmd()
 
   return (
