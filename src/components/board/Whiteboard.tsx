@@ -1217,6 +1217,10 @@ export default function Whiteboard(): JSX.Element {
           {focus.kind === 'task' ? (focusView.leaf ? focusView.label : `${focusView.pct}%`)
             : focusView.total ? `${focusView.pct}% · ${focusView.done}/${focusView.total}` : 'No tasks yet'}
         </span>}
+        {/* a fresh copy of the app and the workspace (also picks up a new version waiting in the service worker) */}
+        <button className="wb-bell wb-refresh" onClick={() => window.location.reload()} aria-label="Refresh" title="Refresh">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+        </button>
         {cloud && <PresenceBar placeOf={placeOf} onGoTo={goToPerson} />}
         {cloud && (
           <button className="wb-bell" onClick={() => { const next = !inboxOpen; setAccountOpen(false); setInboxOpen(next) }}

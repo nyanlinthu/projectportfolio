@@ -136,6 +136,16 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
   const [folded, setFolded] = useState<Set<string>>(() => { const ls = boardLanes(focus, nodes, board.kids, by); return new Set([...(ls.length > 6 ? ls.map((l) => l.id) : []), 's:done']) })
   const [draft, setDraft] = useState<Record<string, string>>({})
   const toggle = (id: string): void => setFolded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const toLevel = (lvl: FoldLevel): void => {
+    const groups = by === 'milestone' ? [...new Set(lanes.filter((l) => l.context).map((l) => `g:${l.context}`))] : []
+    const laneIds = lanes.map((l) => l.id)
+    const subIds = by === 'project' ? lanes.flatMap((l) => (nodes[l.id] ? boardLanes(nodes[l.id], nodes, board.kids, 'milestone').map((m) => m.id) : [])) : []
+    const keepDone = folded.has('s:done') ? ['s:done'] : []
+    // by project: lane = project, sub-row = milestone. by milestone: group = project, lane = milestone
+    const shut = lvl === 'project' ? (by === 'milestone' ? groups : laneIds)
+      : lvl === 'milestone' ? (by === 'milestone' ? laneIds : subIds) : []
+    setFolded(new Set([...shut, ...keepDone]))
+  }
   /**
    * New task typed straight into a column, already in that status or priority. In a milestone lane it goes under that
    * milestone; in a project lane it goes under the project's most recent milestone (one is made if there is none).
@@ -257,7 +267,8 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
     <div ref={scroll.panel} className="freeform-el wb-view wb-vboard" style={{ left: focus.x, top: focus.y, width: sized.size?.w ?? Math.max(1, Math.min(columns.length, Math.floor((win.w - 72) / (COL_W + 8)))) * (COL_W + 8) + 24 }} onPointerDown={stop}>
       <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>{axis.id === 'priority' ? 'priority' : 'tasks'} by {by}</span>
         {axis.id === 'priority' && by === 'project' && <button className={`wb-vtime-wrap ${prioMs ? 'is-on' : ''}`} onClick={() => { setPrioMs(!prioMs); writeNum('fb.board.prioWhole', prioMs ? 1 : null) }}
-          title="Split each project's tasks by milestone, or keep the whole project together">{prioMs ? 'By milestone' : 'Whole project'}</button>}</div>
+          title="Split each project's tasks by milestone, or keep the whole project together">{prioMs ? 'By milestone' : 'Whole project'}</button>}
+        <LevelButtons onPick={toLevel} /></div>
       <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: sized.size?.h ?? viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
       <div className="wb-vboard-cols is-sticky">
         {columns.map((c) => <div key={c.id} style={{ width: COL_W, color: c.color }} title={c.hint}><i style={{ background: c.color }} />{c.name}<em>{lanes.reduce((n, l) => n + count(l.tasks, c), 0)}</em></div>)}
@@ -453,8 +464,11 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   const updateNode = useBoardStore((s) => s.updateNode)
   // inside a project or milestone everything starts unfolded; the portfolio starts as a list of its projects
   const [open, setOpen] = useState<Set<string>>(() => new Set(focus.kind === 'portfolio' ? [] : Object.keys(nodes)))
-  const { rows, undated } = useMemo(() => timelineRows(focus, board.kids, board, open), [focus, board, open])
+  const { rows } = useMemo(() => timelineRows(focus, board.kids, board, open), [focus, board, open])
   const toggle = (id: string): void => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  // a row opens to show what is under it: to show down to a level, open every row above that level
+  const RANK: Record<NodeKind, number> = { portfolio: 0, project: 1, milestone: 2, task: 3 }
+  const toLevel = (lvl: FoldLevel): void => setOpen(new Set(Object.values(nodes).filter((n) => lvl === 'all' || RANK[n.kind] < RANK[lvl]).map((n) => n.id)))
   // adding a row straight into the plan: which row's "+" is open, and the name being typed
   const [adding, setAdding] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -565,7 +579,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
 
   return (
     <div ref={scroll.panel} className="freeform-el wb-view wb-vtime" style={{ left: focus.x, top: focus.y, width: panelW }} onPointerDown={stop}>
-      <div className="wb-view-head"><span>Timeline</span><b>{focus.title}</b>{undated.length > 0 && <span>No date ({undated.length})</span>}
+      <div className="wb-view-head"><span>Timeline</span><b>{focus.title}</b><LevelButtons onPick={toLevel} />
         <span className="wb-vlegend"><i className="is-plan" />Planned <i className="is-act" />Actual{hasBase && <><i className="is-base" />Baseline</>}</span>
         {canEdit && <button className={`wb-vbase ${armBase ? 'is-armed' : ''}`} onClick={saveBaseline}
           title="Keep today's plan to compare against when dates move">{armBase ? 'Tap again to replace the baseline' : hasBase ? 'Re-save baseline' : 'Save baseline'}</button>}</div>
@@ -630,12 +644,6 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
         })}
       </div>
       {rows.length === 0 && <p className="wb-view-empty">Nothing here yet. Add something below.</p>}
-      {undated.length > 0 && (
-        <div className="wb-vtime-undated">
-          <span>No date ({undated.length}) — tap one to give it a start and end:</span>
-          {undated.slice(0, 40).map((t) => <button key={t.id} className={selectedId === t.id ? 'is-selected' : ''} onClick={() => onSelect(t.id)}>{t.title}</button>)}
-        </div>
-      )}
       {canEdit && <AddBar focus={focus} nodes={nodes} board={board} withDates />}
       {sized.grip}
     </div>
@@ -645,6 +653,21 @@ function readNum(k: string): number | null { try { const v = Number(localStorage
 function writeNum(k: string, v: number | null): void { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k) } catch { /* private mode */ } }
 
 /** Folds its content open/closed smoothly (height animates via grid rows 0fr ↔ 1fr; content stays mounted). */
+/**
+ * How deep a view is unfolded: the same four steps in every view (board by project / milestone / priority,
+ * timeline), each view maps them onto its own folds. The tree has its own (− Tasks / − Milestones / Expand all).
+ */
+export type FoldLevel = 'project' | 'milestone' | 'task' | 'all'
+function LevelButtons({ onPick }: { onPick: (l: FoldLevel) => void }): JSX.Element {
+  return (
+    <span className="wb-vlevels" role="group" aria-label="Unfold to">
+      <button onClick={() => onPick('project')} title="Fold everything to the projects">Projects</button>
+      <button onClick={() => onPick('milestone')} title="Show the milestones, fold the tasks">Milestones</button>
+      <button onClick={() => onPick('task')} title="Show the tasks">Tasks</button>
+      <button onClick={() => onPick('all')} title="Unfold every level">All</button>
+    </span>
+  )
+}
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }): JSX.Element {
   return <div className={`wb-collapse ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-collapse-in">{children}</div></div>
 }
