@@ -1,3 +1,4 @@
+import { refreshWorkspace } from '@/services/cloud'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
@@ -125,6 +126,8 @@ function useFocusId(): [string, (id: string) => void] {
  * The free-form board. Cards sit wherever they were dropped and nothing re-lays them out; canvas-kit supplies the
  * pan/zoom surface, drag, connection lines and the roll-up that turns task status into progress up the tree.
  */
+const RESUME = 'fb.resume'
+
 export default function Whiteboard(): JSX.Element {
   const storedNodes = useBoardStore((s) => s.nodes)
   // sub-milestones nobody has unfolded yet show folded (lib/board.ts isFolded); display only, nothing is written
@@ -239,6 +242,21 @@ export default function Whiteboard(): JSX.Element {
   // refresh brings it back. While on, the open card's children always sit in labelled lanes: with none made yet they
   // all sit in one visible "Unsorted" band (with a hint to add a lane), so a first-time board is never unexplained.
   const [lanesOn, setLanesOn] = useState(true)
+  // Refresh: what's new streams in where you are. Only a new app version needs a reload, and then the camera is
+  // kept (sessionStorage RESUME) so the board comes back exactly where it was.
+  const [refreshing, setRefreshing] = useState(false)
+  const onRefresh = async (): Promise<void> => {
+    setRefreshing(true)
+    try {
+      const newApp = cloud ? await refreshWorkspace() : false
+      if (newApp) {
+        const c = canvasRef.current
+        if (c) sessionStorage.setItem(RESUME, JSON.stringify({ scopeId, x: c.pan.x, y: c.pan.y, zoom: c.zoom }))
+        window.location.reload()
+        return
+      }
+    } finally { setRefreshing(false) }
+  }
   // the top bar's fold buttons, sent to the open view (board / timeline); the tree folds its own cards
   const [foldCmd, setFoldCmd] = useState<{ lvl: FoldLevel; n: number } | undefined>(undefined)
   const toggleLanes = useCallback(() => setLanesOn((v) => !v), [])
@@ -411,7 +429,14 @@ export default function Whiteboard(): JSX.Element {
   const firstFit = useRef(true)
   useEffect(() => {
     // a blank portfolio opens on its one card (initialView); anything with work on it opens fitted to the screen
-    if (firstFit.current) { firstFit.current = false; if (scopeId === ROOT_ID && list.length <= 1) return }
+    if (firstFit.current) {
+      firstFit.current = false
+      // back from a refresh that loaded a new app version: the same spot, no fit
+      const r = JSON.parse(sessionStorage.getItem(RESUME) ?? 'null') as { scopeId: string; x: number; y: number; zoom: number } | null
+      sessionStorage.removeItem(RESUME)
+      if (r && r.scopeId === scopeId) { canvasRef.current?.setView({ x: r.x, y: r.y, zoom: r.zoom }); return }
+      if (scopeId === ROOT_ID && list.length <= 1) return
+    }
     restoreOrFit()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeId])
@@ -1226,7 +1251,7 @@ export default function Whiteboard(): JSX.Element {
             : focusView.total ? `${focusView.pct}% · ${focusView.done}/${focusView.total}` : 'No tasks yet'}
         </span>}
         {/* a fresh copy of the app and the workspace (also picks up a new version waiting in the service worker) */}
-        <button className="wb-bell wb-refresh" onClick={() => window.location.reload()} aria-label="Refresh" title="Refresh">
+        <button className={`wb-bell wb-refresh ${refreshing ? 'is-busy' : ''}`} onClick={onRefresh} disabled={refreshing} aria-label="Refresh" title="Get what's new, here">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
         </button>
         {cloud && <PresenceBar placeOf={placeOf} onGoTo={goToPerson} />}

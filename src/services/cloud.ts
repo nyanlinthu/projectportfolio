@@ -319,6 +319,27 @@ export async function openWorkspace(wid: string): Promise<void> {
   stopCurrent = await startSync(wid, s.user.uid, ws.role, ws.scopes, ws.name)
 }
 
+/**
+ * Refresh in place: re-open the live listeners on the workspace already open, with no loading screen, so the board
+ * stays where it is and what changed on the server streams in. Then ask the service worker for a newer app; returns
+ * true when one was installed (the caller reloads, keeping the camera).
+ */
+export async function refreshWorkspace(): Promise<boolean> {
+  const s = useSession.getState()
+  const ws = s.workspaces.find((w) => w.id === s.workspaceId)
+  if (s.user && ws) {
+    stopSync()
+    stopCurrent = await startSync(ws.id, s.user.uid, ws.role, ws.scopes, ws.name)
+  }
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
+  if (!reg) return false
+  const before = reg.active?.scriptURL
+  try { await reg.update() } catch { return false }
+  // autoUpdate: a new worker installs and takes over by itself; wait briefly for it
+  for (let i = 0; i < 20 && (reg.installing || reg.waiting); i++) await new Promise((r) => setTimeout(r, 150))
+  return !!reg.active && (reg.active.scriptURL !== before || !!navigator.serviceWorker.controller && navigator.serviceWorker.controller !== reg.active)
+}
+
 /** What is stored: the item plus `anc`, the ids from the portfolio card down to the card it belongs to. The
  *  access rules use it to decide who may receive or change the item; the rest of the app never sees it. */
 type Stored<T> = T & { anc?: string[] }
