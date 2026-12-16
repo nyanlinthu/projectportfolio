@@ -9,7 +9,7 @@ const swap = {
   '@/services/inbox': path.join(here, 'src/shims/inbox.ts'),
 }
 await build({
-  entryPoints: ['src/stdio.ts', 'src/http.ts', 'src/token.ts'].map((f) => path.join(here, f)),
+  entryPoints: ['src/stdio.ts', 'src/http.ts', 'src/token.ts', 'src/import.ts'].map((f) => path.join(here, f)),
   outdir: path.join(here, 'dist'),
   bundle: true, platform: 'node', format: 'esm', target: 'node20', sourcemap: false, logLevel: 'warning',
   tsconfig: path.join(here, '../tsconfig.json'), // the app's '@/...' paths
