@@ -2,7 +2,7 @@ import { refreshWorkspace } from '@/services/cloud'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
-import { laneColor, applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, todayYmd, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
+import { laneColor, laneOf, applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, todayYmd, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
 import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, Fish, Network, RectangleHorizontal, RefreshCw, Square, Waypoints } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
@@ -1139,7 +1139,7 @@ export default function Whiteboard(): JSX.Element {
   }, [pulseLines])
   const laneCounts = useMemo(() => {
     const names = laneNames(focus, board.kids), out: Record<string, number> = {}
-    for (const c of board.kids.get(focus.id) ?? []) { const k = c.lane && names.includes(c.lane) ? c.lane : UNSORTED; out[k] = (out[k] ?? 0) + 1 }
+    for (const c of board.kids.get(focus.id) ?? []) { const l = laneOf(c, board.kids), k = l && names.includes(l) ? l : UNSORTED; out[k] = (out[k] ?? 0) + 1 }
     return out
   }, [focus, board])
   const context: JSX.Element[] = []

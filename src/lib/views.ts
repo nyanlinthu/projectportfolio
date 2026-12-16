@@ -1,4 +1,4 @@
-import { BoardView, ChildMap, laneColor, PRIORITIES, PRIORITY_LANES, STATUSES } from '@/lib/board'
+import { BoardView, ChildMap, laneColor, laneOf, PRIORITIES, PRIORITY_LANES, STATUSES } from '@/lib/board'
 import { BoardNode, Priority } from '@/types'
 
 // Other ways of looking at the same cards. Nothing here stores anything: a view is a different arrangement of
@@ -120,11 +120,11 @@ export interface TimelineHead { at: number; name: string; color: string; count: 
  * priorityLaneSync), so the timeline and the board always agree. No sections when no project has a priority lane.
  */
 export const NOT_SORTED = 'Not sorted'
-export function prioritySections(projects: BoardNode[]): { name: string; color: string; items: BoardNode[] }[] | null {
-  const laneOf = (p: BoardNode): string => (p.lane && PRIORITY_LANES.includes(p.lane) ? p.lane : NOT_SORTED)
-  if (!projects.some((p) => laneOf(p) !== NOT_SORTED)) return null
+export function prioritySections(projects: BoardNode[], kids: ChildMap = new Map()): { name: string; color: string; items: BoardNode[] }[] | null {
+  const secOf = (p: BoardNode): string => { const l = laneOf(p, kids); return l && PRIORITY_LANES.includes(l) ? l : NOT_SORTED }
+  if (!projects.some((p) => secOf(p) !== NOT_SORTED)) return null
   return [...PRIORITY_LANES, NOT_SORTED]
-    .map((name) => ({ name, color: laneColor(name) ?? '#8A93A6', items: projects.filter((p) => laneOf(p) === name) }))
+    .map((name) => ({ name, color: laneColor(name) ?? '#8A93A6', items: projects.filter((p) => secOf(p) === name) }))
     .filter((s) => s.items.length)
 }
 
@@ -146,7 +146,7 @@ export function timelineRows(focus: BoardNode, kids: ChildMap, board: BoardView,
   // from the portfolio the rows are its projects; inside anything else, that card leads the list
   if (focus.kind === 'portfolio') {
     const top = kids.get(focus.id) ?? []
-    const secs = prioritySections(top)
+    const secs = prioritySections(top, kids)
     if (!secs) top.forEach((c) => walk(c, 0))
     else for (const s of secs) {
       heads.push({ at: rows.length, name: s.name, color: s.color, count: s.items.length, open: !shut.has(s.name) })

@@ -308,15 +308,27 @@ export type LaneDir = 'rows' | 'cols'
 export interface LaneBand { name: string; top: number; bottom: number; left: number; right: number; count: number }
 export const UNSORTED = 'Unsorted'
 export const LANE_MAX = 24
+/** Every task under it is done (and there is at least one). Worked out, never stored, like progress. */
+export function allTasksDone(id: string, kids: ChildMap): boolean {
+  let leaves = 0, open = 0
+  const walk = (pid: string): void => { for (const c of kids.get(pid) ?? []) { if (kids.get(c.id)?.length) walk(c.id); else if (c.kind === 'task') { leaves++; if (c.status !== 'done') open++ } } }
+  walk(id)
+  return leaves > 0 && open === 0
+}
+/**
+ * The lane a card is shown in: its stored `lane`, except that a project whose tasks are all done sits in Done by
+ * itself (and goes back to its own lane, i.e. its priority, when a task is reopened). Nothing is written.
+ */
+export const laneOf = (c: BoardNode, kids: ChildMap): string | undefined => (c.kind === 'project' && allTasksDone(c.id, kids) ? DONE_LANE : c.lane)
 /** The lane names of a card's children, in order: the ones it lists, then any a child names, then Unsorted when some card has none. */
 export function laneNames(focus: BoardNode, kids: ChildMap): string[] {
   const cs = kids.get(focus.id) ?? []
   const names = [...(focus.lanes ?? [])]
-  for (const c of cs) if (c.lane && c.lane !== UNSORTED && !names.includes(c.lane)) names.push(c.lane)
-  if (cs.some((c) => !c.lane || !names.includes(c.lane))) names.push(UNSORTED)
+  for (const c of cs) { const l = laneOf(c, kids); if (l && l !== UNSORTED && !names.includes(l)) names.push(l) }
+  if (cs.some((c) => { const l = laneOf(c, kids); return !l || !names.includes(l) })) names.push(UNSORTED)
   return names
 }
-const inLane = (c: BoardNode, name: string, names: string[]): boolean => (name === UNSORTED ? !c.lane || !names.includes(c.lane) : c.lane === name)
+const inLane = (c: BoardNode, name: string, names: string[], kids: ChildMap): boolean => { const l = laneOf(c, kids); return name === UNSORTED ? !l || !names.includes(l) : l === name }
 export const LANE_COL_W = 280
 /** A lane's row pitch and the tallest a card can get (three-line title + its chips), so long titles never poke out of the band. */
 const LANE_GAP = 14, LANE_PAD = 12, LANE_CARD_MAX = 170
@@ -343,7 +355,7 @@ export function laneLayout(focus: BoardNode, kids: ChildMap, wrap = COMPACT_MAX,
   if (dir === 'cols') {
     const left0 = focus.x - ((names.length - 1) / 2) * LANE_COL_W // card left edges: a column is centred on its cards (+95)
     const y0 = focus.y + LEVEL_H + 10
-    const cols = names.map((name, k) => ({ name, x: left0 + k * LANE_COL_W, cards: order(cs.filter((c) => inLane(c, name, names))) }))
+    const cols = names.map((name, k) => ({ name, x: left0 + k * LANE_COL_W, cards: order(cs.filter((c) => inLane(c, name, names, kids))) }))
     for (const col of cols) { let y = y0 + HEAD; for (const c of col.cards) { out[c.id] = { x: col.x, y }; y += H(c) + LANE_GAP } }
     for (const col of cols) {
       for (const e of open(col.cards)) {
@@ -359,14 +371,14 @@ export function laneLayout(focus: BoardNode, kids: ChildMap, wrap = COMPACT_MAX,
   }
 
   // as wide as the fullest lane needs (never wider than the wrap), so deleting cards narrows the bands too
-  const fullest = Math.max(1, ...names.map((n) => cs.filter((c) => inLane(c, n, names)).length))
+  const fullest = Math.max(1, ...names.map((n) => cs.filter((c) => inLane(c, n, names, kids)).length))
   const width = Math.min(wrap, fullest)
   const left0 = focus.x - ((width - 1) / 2) * BRANCH_W
   const lanes: { name: string; top: number; bottom: number; cards: BoardNode[] }[] = []
   const tidied = new Set<string>()
   let top = focus.y + LEVEL_H + 10
   for (const name of names) {
-    const mine = order(cs.filter((c) => inLane(c, name, names)))
+    const mine = order(cs.filter((c) => inLane(c, name, names, kids)))
     let y = top + HEAD
     if (mine.length && (focus.kind === 'task' || mine.some((c) => !c.collapsed && (kids.get(c.id)?.length ?? 0) > 0))) {
       // a lane with an unfolded card (or a task opened as its own board): one tidy row centred under the open card,

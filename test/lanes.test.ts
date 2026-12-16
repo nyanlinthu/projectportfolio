@@ -96,3 +96,17 @@ console.log('lanes priority sync ok')
   assert.deepEqual(r.heads.map((h) => [h.name, h.at, h.open]), [['Urgent · must do', 0, true], ['Defer', 1, true], ['Done', 2, false], ['Not sorted', 2, true]])
 }
 console.log('timeline sections ok')
+
+// ---- a project whose tasks are all done sits in Done by itself ----------------------------------------------------
+{
+  const { laneOf, laneNames, childMap: cm } = await import('../src/lib/board')
+  const t = (id: string, parentId: string, status: string): BoardNode => ({ ...mk(id, parentId), kind: 'task', status } as BoardNode)
+  const ns: Record<string, BoardNode> = { root: mk('root', undefined, { lanes: ['Urgent · must do'] }), p: mk('p', 'root', { lane: 'Urgent · must do', priority: 'urgent' }),
+    m: { ...mk('m', 'p'), kind: 'milestone' } as BoardNode, a: t('a', 'm', 'done'), b: t('b', 'm', 'doing'), e: mk('e', 'root') }
+  assert.equal(laneOf(ns.p, cm(ns)), 'Urgent · must do')
+  ns.b = { ...ns.b, status: 'done' }
+  assert.equal(laneOf(ns.p, cm(ns)), 'Done') // all done: Done, priority untouched
+  assert.ok(laneNames(ns.root, cm(ns)).includes('Done'))
+  assert.equal(laneOf(ns.e, cm(ns)), undefined) // a project with no tasks is not "done"
+}
+console.log('auto done ok')
