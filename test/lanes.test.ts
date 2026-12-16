@@ -70,6 +70,9 @@ console.log('all lane tests passed')
   // dropping into a priority lane sets the priority; into another lane clears it
   assert.deepEqual(priorityLaneSync(ns, 'p', { lane: 'Defer' }), { p: { priority: 'defer' } })
   assert.deepEqual(priorityLaneSync(ns, 'q', { lane: 'Esports' }), { q: { priority: undefined } })
+  // Done is the fifth lane and keeps the priority; priority lanes carry the matrix colours
+  assert.equal(PRIORITY_LANES.at(-1), 'Done')
+  assert.deepEqual(priorityLaneSync(ns, 'q', { lane: 'Done' }), {})
   // tasks are untouched
   assert.deepEqual(priorityLaneSync({ ...ns, t: { ...mk('t', 'p'), kind: 'task' } as BoardNode }, 't', { priority: 'urgent' }), {})
 }

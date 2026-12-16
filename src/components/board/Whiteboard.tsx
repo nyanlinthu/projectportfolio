@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CANVAS_DRAG_EVENT, ConnectionLines, DrawLayer, MobileCanvas } from 'canvas-kit'
 import type { CanvasHandle } from 'canvas-kit'
-import { applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, todayYmd, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
+import { laneColor, applyLaneEdit, BRANCH_W, childKind, childMap, compactChildren, deriveBoard, displayLayout, todayYmd, isFolded, isSubMilestone, subMilestoneInfo, withDefaultFolds, KIND_LABEL, LaneDir, LaneEdit, laneAt, laneLayout, laneNames, UNSORTED, nextChildSpot, nextStatus, PEN_COLORS, SHAPE_FILLS, SHAPE_LINES, STICKY_COLORS, tidyPositions, wrapFor } from '@/lib/board'
 import { ArrowBigRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Circle, Cylinder, Diamond, Fish, Network, RectangleHorizontal, RefreshCw, Square, Waypoints } from 'lucide-react'
 import { DEMO, STORE_KEYS } from '@/lib/demo'
 import { fileToSmallDataUrl } from '@/lib/image'
@@ -1255,7 +1255,7 @@ export default function Whiteboard(): JSX.Element {
             {!page && viewMode === 'tree' && focus.id === ROOT_ID && disp[ROOT_ID] && <WorkspaceCards at={disp[ROOT_ID]} />}
             {laneMode && lanes && lanes.bands.map((b, i) => (
               <div key={b.name} className={`wb-lane is-${laneDir}${b.count ? '' : ' is-empty'}`} aria-hidden
-                style={{ left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top, '--lane': `var(--lane-${i % 6})` } as React.CSSProperties}>
+                style={{ left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top, '--lane': laneColor(b.name) ?? `var(--lane-${i % 6})` } as React.CSSProperties}>
                 <span className="wb-lane-label">{b.name}<b>{b.count}</b>{!hasLanes && b.name === UNSORTED && b.count > 0 && <em className="wb-lane-note">add a lane in the bar below to group these cards</em>}</span>
                 {!b.count && <span className="wb-lane-hint">Drop cards here</span>}
               </div>

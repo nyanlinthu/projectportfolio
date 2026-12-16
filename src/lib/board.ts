@@ -21,10 +21,10 @@ export const STATUSES: { id: Status; name: string; color: string }[] = [
 ]
 /** The Eisenhower matrix, left to right. `hint` is the urgent/important reading of each. */
 export const PRIORITIES: { id: Priority; name: string; hint: string; color: string }[] = [
-  { id: 'urgent', name: 'Urgent · must do', hint: 'Urgent and important', color: '#E5736B' },
-  { id: 'plan', name: 'Plan', hint: 'Important, not urgent', color: '#D9822B' },
-  { id: 'delegate', name: 'Delegate', hint: 'Urgent, not important', color: '#C9A64B' },
-  { id: 'defer', name: 'Defer', hint: 'Neither, for later', color: '#7FB3D5' },
+  { id: 'urgent', name: 'Urgent · must do', hint: 'Urgent and important', color: '#E5574F' },
+  { id: 'plan', name: 'Plan', hint: 'Important, not urgent', color: '#E8C96A' },
+  { id: 'delegate', name: 'Delegate', hint: 'Urgent, not important', color: '#6FA8DC' },
+  { id: 'defer', name: 'Defer', hint: 'Neither, for later', color: '#6FBF73' },
 ]
 /**
  * A project's Eisenhower priority and its swimlane are one choice on its parent's board: the four priority lanes
@@ -32,7 +32,11 @@ export const PRIORITIES: { id: Priority; name: string; hint: string; color: stri
  * order, ahead of any others); dropping it into a priority lane sets the priority; moving it out of one clears it.
  * Returns the node changes to merge in; {} when nothing follows.
  */
-export const PRIORITY_LANES = PRIORITIES.map((p) => p.name)
+export const DONE_LANE = 'Done'
+export const PRIORITY_LANES = [...PRIORITIES.map((p) => p.name), DONE_LANE]
+/** The colour of a priority lane (the matrix's colours, Done = the done status), else undefined. */
+export const laneColor = (name: string): string | undefined =>
+  PRIORITIES.find((p) => p.name === name)?.color ?? (name === DONE_LANE ? STATUSES.find((s) => s.id === 'done')?.color : undefined)
 export function priorityLaneSync(nodes: Record<string, BoardNode>, id: string, patch: Partial<BoardNode>): Record<string, Partial<BoardNode>> {
   const n = nodes[id]
   if (!n || n.kind !== 'project') return {}
@@ -46,9 +50,10 @@ export function priorityLaneSync(nodes: Record<string, BoardNode>, id: string, p
       if (parent && !PRIORITY_LANES.every((l) => have.includes(l))) out[parent.id] = { lanes: [...PRIORITY_LANES, ...have.filter((l) => !PRIORITY_LANES.includes(l))] }
     } else if (n.lane && PRIORITY_LANES.includes(n.lane)) out[id] = { lane: undefined }
   } else if ('lane' in patch && patch.lane !== n.lane) {
+    // Done is the fifth lane: a finished project keeps the priority it had (as a done task does)
     const p = PRIORITIES.find((x) => x.name === patch.lane)
     if (p) out[id] = { priority: p.id }
-    else if (n.priority) out[id] = { priority: undefined }
+    else if (n.priority && patch.lane !== DONE_LANE) out[id] = { priority: undefined }
   }
   return out
 }
