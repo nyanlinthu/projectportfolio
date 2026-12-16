@@ -409,9 +409,6 @@ body { background: var(--bg); color: var(--gray); font-family: var(--sans); over
 .wb-views button.is-on { background: var(--gold); color: var(--bg); }
 .wb-view { position: absolute; z-index: 90000 !important; padding: 12px; background: var(--panel); border: 1px solid var(--rule); border-top: 3px solid var(--gold); border-radius: 3px; box-shadow: 0 10px 28px rgba(8,16,36,.5); cursor: auto; }
 .wb-view-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gray); }
-.wb-vlevels { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-.wb-vlevels button { min-height: 32px; padding: 0 10px; border: 1px solid rgba(232, 201, 106, .35); border-radius: 8px; background: transparent; color: var(--cream); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.wb-vlevels button:hover { border-color: #E8C96A; color: #E8C96A; }
 .wb-view-head b { flex: 1; font: 500 19px var(--serif); letter-spacing: 0; text-transform: none; color: var(--cream); }
 .wb-view-empty { padding: 14px 4px; font-size: 14px; color: var(--gray); }
 .wb-vboard-cols { display: flex; gap: 8px; position: sticky; top: 0; }

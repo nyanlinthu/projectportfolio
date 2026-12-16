@@ -15,6 +15,8 @@ const stop = (e: React.PointerEvent): void => e.stopPropagation()
 const COL_W = 236
 
 interface ViewProps {
+  /** the top bar's Expand all / − Tasks / − Milestones, as a command; `n` changes on every tap */
+  foldCmd?: { lvl: FoldLevel; n: number }
   focus: BoardNode
   nodes: Record<string, BoardNode>
   board: BoardView
@@ -126,7 +128,7 @@ function TaskChip({ task, col, columns, axis, context, selected, movable, onSele
   )
 }
 
-export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, myUid, by, axis, onSnapIn }: ViewProps & { by: 'project' | 'milestone'; axis: BoardAxis }): JSX.Element {
+export function NodeBoard({ foldCmd, focus, nodes, board, selectedId, onSelect, canEdit, myUid, by, axis, onSnapIn }: ViewProps & { by: 'project' | 'milestone'; axis: BoardAxis }): JSX.Element {
   // by priority, a project's tasks can be split by milestone too (default) or kept together; remembered on this device
   const [prioMs, setPrioMs] = useState(() => readNum('fb.board.prioWhole') !== 1)
   const lanes = useMemo(() => boardLanes(focus, nodes, board.kids, by), [focus, nodes, board, by])
@@ -146,6 +148,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
       : lvl === 'milestone' ? (by === 'milestone' ? laneIds : subIds) : []
     setFolded(new Set([...shut, ...keepDone]))
   }
+  useFoldCmd(foldCmd, toLevel)
   /**
    * New task typed straight into a column, already in that status or priority. In a milestone lane it goes under that
    * milestone; in a project lane it goes under the project's most recent milestone (one is made if there is none).
@@ -268,7 +271,7 @@ export function NodeBoard({ focus, nodes, board, selectedId, onSelect, canEdit, 
       <div className="wb-view-head"><span>Board</span><b>{focus.title}</b><span>{axis.id === 'priority' ? 'priority' : 'tasks'} by {by}</span>
         {axis.id === 'priority' && by === 'project' && <button className={`wb-vtime-wrap ${prioMs ? 'is-on' : ''}`} onClick={() => { setPrioMs(!prioMs); writeNum('fb.board.prioWhole', prioMs ? 1 : null) }}
           title="Split each project's tasks by milestone, or keep the whole project together">{prioMs ? 'By milestone' : 'Whole project'}</button>}
-        <LevelButtons onPick={toLevel} /></div>
+</div>
       <div ref={scroll.scroller} className="wb-vboard-scroll" style={{ maxHeight: sized.size?.h ?? viewH(win.h) }} onPointerDown={scroll.onPointerDown}>
       <div className="wb-vboard-cols is-sticky">
         {columns.map((c) => <div key={c.id} style={{ width: COL_W, color: c.color }} title={c.hint}><i style={{ background: c.color }} />{c.name}<em>{lanes.reduce((n, l) => n + count(l.tasks, c), 0)}</em></div>)}
@@ -460,7 +463,7 @@ function TimeBar({ row, left, width, dayW, selected, movable, onSelect }: { row:
   )
 }
 
-export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdit, onSnapIn }: ViewProps): JSX.Element {
+export function NodeTimeline({ foldCmd, focus, nodes, board, selectedId, onSelect, canEdit, onSnapIn }: ViewProps): JSX.Element {
   const updateNode = useBoardStore((s) => s.updateNode)
   // inside a project or milestone everything starts unfolded; the portfolio starts as a list of its projects
   const [open, setOpen] = useState<Set<string>>(() => new Set(focus.kind === 'portfolio' ? [] : Object.keys(nodes)))
@@ -469,6 +472,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
   // a row opens to show what is under it: to show down to a level, open every row above that level
   const RANK: Record<NodeKind, number> = { portfolio: 0, project: 1, milestone: 2, task: 3 }
   const toLevel = (lvl: FoldLevel): void => setOpen(new Set(Object.values(nodes).filter((n) => lvl === 'all' || RANK[n.kind] < RANK[lvl]).map((n) => n.id)))
+  useFoldCmd(foldCmd, toLevel)
   // adding a row straight into the plan: which row's "+" is open, and the name being typed
   const [adding, setAdding] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -579,7 +583,7 @@ export function NodeTimeline({ focus, nodes, board, selectedId, onSelect, canEdi
 
   return (
     <div ref={scroll.panel} className="freeform-el wb-view wb-vtime" style={{ left: focus.x, top: focus.y, width: panelW }} onPointerDown={stop}>
-      <div className="wb-view-head"><span>Timeline</span><b>{focus.title}</b><LevelButtons onPick={toLevel} />
+      <div className="wb-view-head"><span>Timeline</span><b>{focus.title}</b>
         <span className="wb-vlegend"><i className="is-plan" />Planned <i className="is-act" />Actual{hasBase && <><i className="is-base" />Baseline</>}</span>
         {canEdit && <button className={`wb-vbase ${armBase ? 'is-armed' : ''}`} onClick={saveBaseline}
           title="Keep today's plan to compare against when dates move">{armBase ? 'Tap again to replace the baseline' : hasBase ? 'Re-save baseline' : 'Save baseline'}</button>}</div>
@@ -658,15 +662,10 @@ function writeNum(k: string, v: number | null): void { try { if (v) localStorage
  * timeline), each view maps them onto its own folds. The tree has its own (− Tasks / − Milestones / Expand all).
  */
 export type FoldLevel = 'project' | 'milestone' | 'task' | 'all'
-function LevelButtons({ onPick }: { onPick: (l: FoldLevel) => void }): JSX.Element {
-  return (
-    <span className="wb-vlevels" role="group" aria-label="Unfold to">
-      <button onClick={() => onPick('project')} title="Fold everything to the projects">Projects</button>
-      <button onClick={() => onPick('milestone')} title="Show the milestones, fold the tasks">Milestones</button>
-      <button onClick={() => onPick('task')} title="Show the tasks">Tasks</button>
-      <button onClick={() => onPick('all')} title="Unfold every level">All</button>
-    </span>
-  )
+/** Run `toLevel` whenever the top bar sends a new fold command (not on mount). */
+function useFoldCmd(cmd: ViewProps['foldCmd'], toLevel: (l: FoldLevel) => void): void {
+  const ref = useRef(toLevel); ref.current = toLevel
+  useEffect(() => { if (cmd) ref.current(cmd.lvl) }, [cmd])
 }
 function Fold({ open, children }: { open: boolean; children: React.ReactNode }): JSX.Element {
   return <div className={`wb-collapse ${open ? 'is-open' : ''}`} aria-hidden={!open}><div className="wb-collapse-in">{children}</div></div>

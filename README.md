@@ -98,13 +98,6 @@ late and stale work), with a picture of the real board: the WBS tree, the timeli
 It runs the app's own tools against the workspace, so an agent can do exactly what that member could do in the app
 and nothing more. Every change is logged and can be reverted. Setup and the security model: [`agent/`](agent/README.md).
 
-**Bring work in from another assistant.** An assistant that can't reach the board can hand over a structured brief
-(projects, milestones, tasks with status, priority, dates and dependencies, plus pages, tables and risks; format and
-prompt in [`agent/BRIEF.md`](agent/BRIEF.md)). `import.js` builds it with the same tools in memory, checks every
-date, status and link against the brief, then writes it in logged batches you can revert. In the first real run, an
-assistant's brief became 14 projects, 345 tasks, 59 pages, 9 tables and 45 linked risks in one pass.
-`regroup.js` puts several projects under one, moving everything under each down a level without losing a status.
-
 <br clear="right">
 
 ## Architecture

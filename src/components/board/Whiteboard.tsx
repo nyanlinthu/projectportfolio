@@ -11,6 +11,7 @@ import { CLIP_TYPE, copyPayload, pastePayload } from '@/lib/clipboard'
 import { redo, undo } from '@/lib/history'
 import { restack, StackOp, topZ } from '@/lib/stack'
 import { starterTable } from '@/lib/table'
+import type { FoldLevel } from './NodeViews'
 import { NodeViewMode, PRIORITY_AXIS, STATUS_AXIS, VIEW_MODES } from '@/lib/views'
 import { peekCascade, type Cascade, ROOT_ID, useBoardStore } from '@/store/useBoardStore'
 import { useElementStore } from '@/store/useElementStore'
@@ -238,6 +239,8 @@ export default function Whiteboard(): JSX.Element {
   // refresh brings it back. While on, the open card's children always sit in labelled lanes: with none made yet they
   // all sit in one visible "Unsorted" band (with a hint to add a lane), so a first-time board is never unexplained.
   const [lanesOn, setLanesOn] = useState(true)
+  // the top bar's fold buttons, sent to the open view (board / timeline); the tree folds its own cards
+  const [foldCmd, setFoldCmd] = useState<{ lvl: FoldLevel; n: number } | undefined>(undefined)
   const toggleLanes = useCallback(() => setLanesOn((v) => !v), [])
   const laneDir: LaneDir = focus.laneDir === 'cols' ? 'cols' : 'rows'
   const laneBar = lanesOn && !page && viewMode === 'tree'
@@ -1205,6 +1208,11 @@ export default function Whiteboard(): JSX.Element {
             const at = pasteSpot()
             setSelectedEl(useElementStore.getState().add({ kind: 'link', scopeId, z: topZ(), x: at.x - 90, y: at.y - 20, key: h.key, title: h.title }))
           }} />
+        {!treeView && !page && <div className="wb-foldbtns" role="group" aria-label="Unfold the view">
+          <button className="wb-tidy wb-expandall" onClick={() => setFoldCmd((c) => ({ lvl: 'all', n: (c?.n ?? 0) + 1 }))} title="Unfold every level">Expand all</button>
+          <button className="wb-tidy" onClick={() => setFoldCmd((c) => ({ lvl: 'milestone', n: (c?.n ?? 0) + 1 }))} title="Fold the tasks away">− Tasks</button>
+          <button className="wb-tidy" onClick={() => setFoldCmd((c) => ({ lvl: 'project', n: (c?.n ?? 0) + 1 }))} title="Fold down to the projects">− Milestones</button>
+        </div>}
         {editable && treeView && !page && list.length > 2 && <div className="wb-foldbtns" role="group" aria-label="Tree layout">
           <button className="wb-tidy" onClick={onTidy}>{undoTidy ? 'Undo' : 'Reset'}</button>
           <button className="wb-tidy" onClick={() => onFoldLevel('task')} title="Fold away the tasks (in the project you last touched)">− Tasks</button>
@@ -1265,8 +1273,8 @@ export default function Whiteboard(): JSX.Element {
             {page?.kind === 'page' && <StandalonePage onBoard page={page.page} nodes={nodes} elements={elements} onGoTo={goTo} onClose={goUp} />}
             {editable && treeView && <GroupResize tick={shownElements} getView={() => { const c = canvasRef.current, el = stageRef.current; if (!c || !el) return null; const r = el.getBoundingClientRect(); return { zoom: c.zoom, pan: c.pan, left: r.left, top: r.top } }} />}
             <Elements elements={shownElements} selectedId={connectFrom ?? selectedEl} onSelect={onSelectElement} onOpenRow={onOpenRow} onOpenPage={onOpenPage} />
-            {!treeView && viewMode === 'timeline' && <NodeTimeline focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} />}
-            {!treeView && viewMode !== 'timeline' && <NodeBoard focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} by={viewMode === 'board-milestone' ? 'milestone' : 'project'} axis={viewMode === 'board-priority' ? PRIORITY_AXIS : STATUS_AXIS} />}
+            {!treeView && viewMode === 'timeline' && <NodeTimeline foldCmd={foldCmd} focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} />}
+            {!treeView && viewMode !== 'timeline' && <NodeBoard foldCmd={foldCmd} focus={focus} nodes={nodes} board={board} selectedId={selectedId} onSelect={onSelectInView} canEdit={editable} myUid={myUid} onSnapIn={snapInto} by={viewMode === 'board-milestone' ? 'milestone' : 'project'} axis={viewMode === 'board-priority' ? PRIORITY_AXIS : STATUS_AXIS} />}
             {treeView && leaving.map(({ n, at, to, rank }) => (
               <div key={`leaving-${n.id}`} className="wb-node is-leaving" aria-hidden
                 style={{ left: at.x, top: at.y, '--z': n.z ?? 0, '--tx': `${to.x - at.x}px`, '--ty': `${to.y - at.y}px`, '--i': rank } as React.CSSProperties}>
