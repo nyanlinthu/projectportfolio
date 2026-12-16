@@ -63,6 +63,13 @@ Everything in `src/ai/tools.ts` except `undo`/`redo` (they belong to one browser
 | `list_changes` | Recent agent changes in the workspace. |
 | `revert_change` | Put back everything one agent change touched. Refuses if someone edited those items since, unless `force: true`. |
 
+### Bulk import and regroup
+
+`import.js` fills an empty workspace from a brief another assistant writes (format and prompt: [`BRIEF.md`](BRIEF.md)),
+and `regroup.js` puts several projects under one. Both run the app's own tools in memory, refuse anything that would
+change the set of tasks or their statuses, dry-run by default, and commit through the same permission check and change
+log as every tool, so `revert_change` undoes them. `call.js <tool> '<json>'` runs any single tool from a shell.
+
 ## Security model
 
 | | |

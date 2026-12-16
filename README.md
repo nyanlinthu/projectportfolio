@@ -45,7 +45,11 @@ become significant, I may charge for the hosted version to cover them. The code 
 |---|---|
 | **Whiteboard** | Pan/zoom canvas; cards stay exactly where you drop them. Double-tap a card to open a board *inside* it, nested as deep as you like. |
 | **Work breakdown** | The card tree *is* the WBS, and its dates are the schedule. Progress is never typed in: it is derived from the leaves and rolled up. |
-| **Views** | The same cards by status, or by priority as an Eisenhower matrix. One board component draws any axis. |
+| **Views** | The same cards as a tree (the WBS), boards by project, milestone or status, an Eisenhower matrix by priority, and a timeline (planned vs actual, a saved baseline, dependency arrows). *Projects · Milestones · Tasks · All* unfold every view to the same depth. One board component draws any axis. |
+| **Scheduling** | Finish-to-start dependencies. Move a task's planned dates and whatever waits on it moves too (the gap is kept, finished work stays put), and moving a milestone carries its tasks. It's one undo step, with a toast that says what moved. |
+| **Priority** | Eisenhower priority on tasks *and* projects. A project's priority is its swimlane: set it and the card moves into the Urgent / Plan / Delegate / Defer lane; drag it into a lane and the priority follows. |
+| **Risks on the work** | Each risk in the register links to its mitigation task. The task shows a ⚠ chip, and the header counts high-impact risks whose mitigation is overdue or hasn't started within 7 days of its planned start. |
+| **Diagrams** | Fishbone, causal-loop (reinforcing and balancing loops are *found* from the +/− arrows, never typed) and a 3D flow map drawn in SVG, all from their own data. |
 | **Swimlanes** | Group any card's children into lanes (rows or columns), and draw process flows on swimlane boards you place yourself. See below. |
 | **Tables & pages** | 16 Notion-style property types, `=formulas` with cell references (`PROGRESS()`, `TASKS()`, `DONE()`…). Every row is a page with `@` mentions and backlinks. |
 | **Project plans** | PMBOK knowledge-area templates (risk register with a probability × impact matrix, stakeholders, communications, quality…), generated per project. |
@@ -62,6 +66,10 @@ Two things share the name, and they are separate on purpose:
   columns. Drag a card into a lane and it snaps into place. Add, rename, reorder and remove lanes from the bar above the
   tools (removing a lane never deletes a card: they fall back to Unsorted). Lanes are on whenever the page loads; the
   Swimlanes button, second in the bottom toolbar, turns them off for that visit. Dated cards line up oldest to newest.
+  Opening a card unfolds its branch under it without reflowing the rest of the lane.
+- **Priority lanes for projects.** Give a project an Eisenhower priority and it lands in that lane on its parent's
+  board (the four lanes are made for you, in order, ahead of your own). Dragging a project between lanes changes its
+  priority. It's one field, so the board and the priority matrix can never disagree.
 - **Swimlane boards you place.** A frame of lanes for drawing a process flow by department or team. Drop sticky notes,
   checklists, shapes and arrows on it; they travel with the board while you drag it, and deleting the board deletes
   what is on it. Drag the lines between lanes to resize them, and flip it between horizontal and vertical.
@@ -89,6 +97,13 @@ late and stale work), with a picture of the real board: the WBS tree, the timeli
 
 It runs the app's own tools against the workspace, so an agent can do exactly what that member could do in the app
 and nothing more. Every change is logged and can be reverted. Setup and the security model: [`agent/`](agent/README.md).
+
+**Bring work in from another assistant.** An assistant that can't reach the board can hand over a structured brief
+(projects, milestones, tasks with status, priority, dates and dependencies, plus pages, tables and risks; format and
+prompt in [`agent/BRIEF.md`](agent/BRIEF.md)). `import.js` builds it with the same tools in memory, checks every
+date, status and link against the brief, then writes it in logged batches you can revert. In the first real run, an
+assistant's brief became 14 projects, 345 tasks, 59 pages, 9 tables and 45 linked risks in one pass.
+`regroup.js` puts several projects under one, moving everything under each down a level without losing a status.
 
 <br clear="right">
 
