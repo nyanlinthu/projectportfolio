@@ -7,6 +7,7 @@ into that assistant.
 ```bash
 PP_FIREBASE_PROJECT=<project> PP_AGENT_TOKEN=<token for the new workspace> node dist/import.js brief.json            # dry run
 PP_FIREBASE_PROJECT=<project> PP_AGENT_TOKEN=<token for the new workspace> node dist/import.js brief.json --commit   # write
+node dist/apply.js update.json [--commit]                                         # apply an update brief to a filled workspace
 node dist/regroup.js --title "Study" <projectId> <projectId> … [--commit]   # put several projects under one
 ```
 
